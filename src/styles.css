@@ -2294,7 +2294,7 @@ input[type='range'] {
 
 @media (max-width: 700px) {
   /* Keep content clear of the Player pool tab on the right edge. */
-  .page {
+  .page:has(.pool-tab) {
     padding-right: 44px;
   }
 

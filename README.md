@@ -6,7 +6,7 @@ A live, multiplayer version of the college-fest IPL Auction game. Friends join a
 
 1. **Create a room.** The host picks which franchises are playing (this sets the number of teams) and shares the 6-letter room code.
 2. **Join.** Each friend joins with the code and claims one of the chosen franchises.
-3. **Set up.** The host uploads the points sheet (or uses the sample) and can change the rules.
+3. **Set up.** The host picks the player sheet (Current IPL or any season 2008–2026, or their own CSV) and can change the rules.
 4. **Auction.** Players come up one at a time. Every bid resets the clock; when it runs out the player is sold. Unsold players get one more round.
 5. **Pick your XI.** Each team chooses 11 from its squad. Nothing is checked until the reveal.
 6. **Reveal.** The host reveals results. XIs that break a rule are marked invalid, with the reason.
@@ -24,7 +24,21 @@ A live, multiplayer version of the college-fest IPL Auction game. Friends join a
 | Winner | Highest XI points among valid teams; ties go to more purse left |
 | Auction pool | 15 players × number of teams, keeping the sheet's role mix and taking the top of each role |
 
-## Points sheet format
+## Built-in player sheets
+
+Player values come from real IPL matches in [Cricsheet](https://cricsheet.org) data (Open Data Commons Attribution License).
+
+- **Modes:** *Current IPL* (last two seasons) or a single season from 2008 to 2026.
+- **Value:** 40% recent form (fantasy-style points per match), 35% IPL career, 25% international matches. Form and career are ranked within each role, so the best bowler is valued like the best batter. Values sit between 40 and 82.
+- **Every game is different:** each room draws a new pool (15 per team, marquee stars always in, others drawn at random with better players more likely, at least 1.5× the XI minimum of each role) and rolls a form for every player (cold −20% to hot +20%). Points never reach 100.
+- **Known data gaps:** Cricsheet has no Afghanistan internationals, so Afghan players are marked overseas by hand in `data/player-overrides.json` with approximate international match counts. Some full names are added by hand in `data/name-overrides.json`.
+
+### Rebuilding the catalogue (after each IPL season)
+
+1. Download and unzip into `.cache/cricsheet/`: `ipl_male_json.zip`, `t20s_male_json.zip`, `odis_male_json.zip` from https://cricsheet.org/downloads/, plus `people.csv` and `names.csv` from https://cricsheet.org/register/.
+2. Run `npx tsx scripts/build-catalogue.ts` (takes a few minutes). It writes `data/catalogue.json`.
+
+## Own sheet format (optional)
 
 A CSV with these columns (header row required):
 
@@ -40,7 +54,6 @@ Rashid Khan,BOWL,yes,200,96,Marquee
 - `set` (optional): sets are auctioned in the order they first appear in the sheet. Players inside a set come up in a random order, and nobody's screen receives the upcoming order.
 - When the pool is trimmed, the top players of each role (in sheet order) are kept.
 
-`public/sample-players.csv` has 150 real IPL players. **Its points are placeholders** generated from list position; replace them with your own sheet.
 
 ## Run locally
 
@@ -49,7 +62,9 @@ Needs Node.js 22+.
 ```bash
 npm install
 npm run dev        # server on :3001, app on http://localhost:5173
-npm test           # rules + full auction over real sockets
+npm test           # rules, built-in sheets, full auction over real sockets
+npm run simulate -- --code ABC123   # bots join your room
+npm run simulate -- --auto --teams 4  # bots-only game, result printed
 ```
 
 To try it as a group on one Wi-Fi, run `npm run build && npm start` and open `http://<your-computer's-ip>:3001` on each phone.

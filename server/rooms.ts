@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { parsePlayersCsv } from '../shared/csv.ts';
 import { FRANCHISES, franchiseByCode } from '../shared/franchises.ts';
 import { DEFAULT_RULES, auctionOrder, computeResults, selectPool, shuffle, validateBid, type BidCheck } from '../shared/rules.ts';
-import type { Room, Rules, Team } from '../shared/types.ts';
+import type { Catalogue } from '../shared/catalogue.ts';
+import { buildGameSheet } from '../shared/valuation.ts';
+import type { Room, Rules, SheetMode, Team } from '../shared/types.ts';
 import { ROLES } from '../shared/types.ts';
 
 /** Server-side room: the public room plus the secret player tokens (token -> teamId). */
@@ -41,6 +43,7 @@ export class RoomManager {
 
   constructor(
     private onChange: (stored: StoredRoom) => void,
+    private catalogue: Catalogue | null = null,
     private now: () => number = Date.now,
   ) {}
 
@@ -71,6 +74,7 @@ export class RoomManager {
       hostTeamId: host.id,
       phase: 'lobby',
       franchises: [],
+      sheet: this.catalogue ? { kind: 'mode', mode: { kind: 'current' } } : { kind: 'csv' },
       rules: structuredClone(DEFAULT_RULES),
       teams: [host],
       players: [],
@@ -144,7 +148,31 @@ export class RoomManager {
       throw new GameError(`${room.teams.length} people are already in the room. Pick at least ${room.teams.length} teams.`);
     }
     room.franchises = list;
+    this.regenerateSheet(room);
     this.onChange(stored);
+  }
+
+  /** Host picks a built-in sheet; a fresh random pool with new form is drawn each time. */
+  setMode(code: string, teamId: string, mode: SheetMode): void {
+    const { stored, room } = this.lobby(code);
+    this.requireHost(room, teamId);
+    if (!this.catalogue) throw new GameError('Built-in sheets are not available on this server');
+    if (mode?.kind === 'season') {
+      if (!this.catalogue.seasons.includes(Number(mode.season))) throw new GameError('No data for that season');
+      room.sheet = { kind: 'mode', mode: { kind: 'season', season: Number(mode.season) } };
+    } else {
+      room.sheet = { kind: 'mode', mode: { kind: 'current' } };
+    }
+    this.regenerateSheet(room);
+    this.onChange(stored);
+  }
+
+  private regenerateSheet(room: Room): void {
+    if (room.sheet.kind !== 'mode' || !this.catalogue) return;
+    room.players =
+      room.franchises.length >= 2
+        ? buildGameSheet(this.catalogue, room.sheet.mode, room.franchises.length, room.rules.poolPerTeam, room.rules.roleMin)
+        : [];
   }
 
   setRules(code: string, teamId: string, input: Partial<Rules>): void {
@@ -165,6 +193,7 @@ export class RoomManager {
       r.roleMin[role] = whole(input.roleMin?.[role] ?? r.roleMin[role], 0, 50, r.roleMin[role]);
     }
     for (const t of room.teams) t.purseLeft = r.purse;
+    this.regenerateSheet(room);
     this.onChange(stored);
   }
 
@@ -174,6 +203,7 @@ export class RoomManager {
     const { players, errors } = parsePlayersCsv(String(csv ?? ''));
     if (errors.length) return errors;
     room.players = players;
+    room.sheet = { kind: 'csv' };
     this.onChange(stored);
     return [];
   }
@@ -186,7 +216,7 @@ export class RoomManager {
       throw new GameError(`Waiting for players: ${room.teams.length} of ${room.franchises.length} teams have joined`);
     }
     if (room.teams.some((t) => !t.franchise)) throw new GameError('Every player must pick a franchise');
-    if (!room.players.length) throw new GameError('Upload the points sheet first');
+    if (!room.players.length) throw new GameError('Choose a player sheet first');
     for (const t of room.teams) t.purseLeft = room.rules.purse;
     room.players = selectPool(room.players, room.teams.length, room.rules.poolPerTeam);
     room.queue = auctionOrder(room.players);

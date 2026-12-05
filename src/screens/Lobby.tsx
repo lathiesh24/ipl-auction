@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FRANCHISES } from '../../shared/franchises.ts';
-import type { ClientState, Role, Rules } from '../../shared/types.ts';
+import type { ClientState, Role, Rules, SheetSource } from '../../shared/types.ts';
 import { ROLES } from '../../shared/types.ts';
 import { send } from '../socket.ts';
 import { ErrorLine, ROLE_LABEL } from '../ui.tsx';
@@ -109,45 +109,17 @@ export function Lobby({ state, onLeave }: { state: ClientState; clockOffset: num
       {isHost ? (
         <>
           <RulesForm rules={room.rules} onSave={(r) => run('host:rules', r)} />
-          <section>
-            <h2>Points sheet</h2>
-            <p className="muted">
-              CSV with columns <code>name, role, overseas, base_price_lakh, points, set</code>. Role is WK, BAT, AR or BOWL. Sets run in sheet order; players inside a set come up in random order.
-            </p>
-            <div className="row">
-              <label className="btn">
-                Upload CSV
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  hidden
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (file) await uploadCsv(await file.text());
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-              <button className="btn btn-quiet" onClick={async () => uploadCsv(await (await fetch('/sample-players.csv')).text())}>
-                Use sample sheet
-              </button>
-            </div>
-            {csvErrors.length > 0 && (
-              <ul className="error-list" role="alert">
-                {csvErrors.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <SheetPicker state={state} run={run} csvErrors={csvErrors} uploadCsv={uploadCsv} />
         </>
       ) : (
-        <RulesSummary rules={room.rules} />
+        <RulesSummary rules={room.rules} sheet={sheetLabel(room.sheet)} />
       )}
 
       {room.players.length > 0 && (
         <p className="pool-note">
-          {poolNote(room.players.length, room.franchises.length, room.rules.poolPerTeam)}
+          {room.sheet.kind === 'mode'
+            ? `${room.players.length} players drawn for ${room.franchises.length} teams. Points include this game's form, so they change every game.`
+            : poolNote(room.players.length, room.franchises.length, room.rules.poolPerTeam)}
         </p>
       )}
       {room.players.length > 0 && <PointsSheet room={room} />}
@@ -175,11 +147,94 @@ function poolNote(sheet: number, teams: number, perTeam: number): string {
   return `With ${teams} teams, ${used} of the sheet's ${sheet} players go to auction (${perTeam} per team, the top players of each role).`;
 }
 
-function RulesSummary({ rules }: { rules: Rules }) {
+function sheetLabel(sheet: SheetSource): string {
+  if (sheet.kind === 'csv') return "Host's own sheet";
+  return sheet.mode.kind === 'season' ? `IPL ${sheet.mode.season} players` : 'Current IPL players';
+}
+
+function SheetPicker({
+  state,
+  run,
+  csvErrors,
+  uploadCsv,
+}: {
+  state: ClientState;
+  run: (event: string, payload?: unknown) => Promise<unknown>;
+  csvErrors: string[];
+  uploadCsv: (csv: string) => Promise<void>;
+}) {
+  const { room, seasons } = state;
+  const value = room.sheet.kind === 'csv' ? 'csv' : room.sheet.mode.kind === 'season' ? String(room.sheet.mode.season) : 'current';
+  const latest = seasons.at(-1);
+  const pick = (v: string) => {
+    if (v === 'csv') return;
+    run('host:mode', { mode: v === 'current' ? { kind: 'current' } : { kind: 'season', season: Number(v) } });
+  };
+
+  return (
+    <section>
+      <h2>Player sheet</h2>
+      {seasons.length > 0 && (
+        <div className="row sheet-row">
+          <label className="field">
+            <span>Players from</span>
+            <select value={value} onChange={(e) => pick(e.target.value)}>
+              <option value="current">Current IPL ({latest! - 1}–{latest})</option>
+              {[...seasons].reverse().map((s) => (
+                <option key={s} value={s}>
+                  IPL {s} season
+                </option>
+              ))}
+              {room.sheet.kind === 'csv' && <option value="csv">My own sheet (uploaded)</option>}
+            </select>
+          </label>
+          {room.sheet.kind === 'mode' && room.franchises.length >= 2 && (
+            <button className="btn btn-quiet" onClick={() => pick(value)}>
+              Draw a new sheet
+            </button>
+          )}
+        </div>
+      )}
+      {room.sheet.kind === 'mode' && room.franchises.length < 2 && (
+        <p className="muted">Pick at least 2 teams above and the sheet is drawn automatically.</p>
+      )}
+      <details className="own-sheet">
+        <summary>Use my own sheet instead</summary>
+        <p className="muted">
+          CSV with columns <code>name, role, overseas, base_price_lakh, points, set</code>. Role is WK, BAT, AR or BOWL. Sets run in
+          sheet order; players inside a set come up in random order.
+        </p>
+        <label className="btn">
+          Upload CSV
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (file) await uploadCsv(await file.text());
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {csvErrors.length > 0 && (
+          <ul className="error-list" role="alert">
+            {csvErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </section>
+  );
+}
+
+function RulesSummary({ rules, sheet }: { rules: Rules; sheet: string }) {
   return (
     <section>
       <h2>Rules</h2>
       <ul className="rules-list">
+        <li>{sheet}</li>
         <li>Purse ₹{rules.purse / 100} Cr, squad up to {rules.maxSquad}</li>
         <li>
           Your best {rules.xiSize} count, max {rules.maxOverseasInXI} overseas in the XI

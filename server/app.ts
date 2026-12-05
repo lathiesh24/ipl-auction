@@ -3,7 +3,8 @@ import { createServer, type Server as HttpServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import type { ClientState, Room } from '../shared/types.ts';
+import type { Catalogue } from '../shared/catalogue.ts';
+import type { ClientState, Room, SheetMode } from '../shared/types.ts';
 import { GameError, RoomManager, type RoomStore, type StoredRoom } from './rooms.ts';
 
 type Ack = (res: { ok: boolean; error?: string; [key: string]: unknown }) => void;
@@ -16,6 +17,7 @@ interface SocketData {
 export interface AppOptions {
   store: RoomStore;
   staticDir?: string;
+  catalogue?: Catalogue | null;
 }
 
 export interface App {
@@ -25,7 +27,7 @@ export interface App {
   close(): Promise<void>;
 }
 
-export async function createApp({ store, staticDir }: AppOptions): Promise<App> {
+export async function createApp({ store, staticDir, catalogue = null }: AppOptions): Promise<App> {
   const app = express();
   const httpServer = createServer(app);
   const io = new Server(httpServer);
@@ -48,6 +50,7 @@ export async function createApp({ store, staticDir }: AppOptions): Promise<App> 
         isHost: room.hostTeamId === teamId,
         serverNow: Date.now(),
         queueLeft: room.queue.length,
+        seasons: catalogue?.seasons ?? [],
       };
       socket.emit('state', state);
     }
@@ -56,7 +59,7 @@ export async function createApp({ store, staticDir }: AppOptions): Promise<App> 
   const manager = new RoomManager((stored: StoredRoom) => {
     broadcast(stored.room);
     store.save(stored).catch((err) => console.error(`Failed to save room ${stored.room.code}:`, err));
-  });
+  }, catalogue);
   manager.restore(await store.loadAll());
 
   const attach = (socket: Socket, code: string, teamId: string) => {
@@ -112,6 +115,10 @@ export async function createApp({ store, staticDir }: AppOptions): Promise<App> 
     socket.on('host:franchises', handle((p: { franchises: string[] }) => {
       const { code, teamId } = ctx();
       manager.setFranchises(code, teamId, p?.franchises);
+    }));
+    socket.on('host:mode', handle((p: { mode: SheetMode }) => {
+      const { code, teamId } = ctx();
+      manager.setMode(code, teamId, p?.mode);
     }));
     socket.on('host:rules', handle((p) => {
       const { code, teamId } = ctx();

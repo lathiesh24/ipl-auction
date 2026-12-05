@@ -897,3 +897,38 @@ tr.is-live td {
   font: 700 1rem var(--display);
   color: var(--amber);
 }
+
+.field select {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--chalk);
+  font: 500 1rem var(--body);
+}
+
+.sheet-row {
+  align-items: end;
+}
+
+.own-sheet {
+  margin-top: 16px;
+}
+
+.own-sheet summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.credit {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.credit a {
+  color: inherit;
+}

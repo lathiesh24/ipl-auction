@@ -21,6 +21,7 @@ function room(overrides: Partial<Room> = {}): Room {
     hostTeamId: 'a',
     phase: 'auction',
     franchises: [],
+    sheet: { kind: 'csv' },
     rules: structuredClone(DEFAULT_RULES),
     teams: [],
     players: [],
@@ -122,7 +123,7 @@ describe('computeResults', () => {
 });
 
 describe('selectPool', () => {
-  const sheet = parsePlayersCsv(readFileSync(new URL('../public/sample-players.csv', import.meta.url), 'utf8')).players;
+  const sheet = parsePlayersCsv(readFileSync(new URL('./fixtures/players.csv', import.meta.url), 'utf8')).players;
   const count = (list: Player[], role: Role) => list.filter((p) => p.role === role).length;
 
   test('takes 15 per team, keeps the role mix, and takes the top of each role in sheet order', () => {
@@ -167,7 +168,7 @@ describe('auctionOrder', () => {
 
 describe('parsePlayersCsv', () => {
   test('accepts the bundled sample sheet', () => {
-    const csv = readFileSync(new URL('../public/sample-players.csv', import.meta.url), 'utf8');
+    const csv = readFileSync(new URL('./fixtures/players.csv', import.meta.url), 'utf8');
     const { players, errors } = parsePlayersCsv(csv);
     expect(errors).toEqual([]);
     expect(players).toHaveLength(150);

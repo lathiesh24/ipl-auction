@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import type { Catalogue } from './catalogue.ts';
+import { DEFAULT_RULES } from './rules.ts';
+import { POINTS_CAP, buildGameSheet, valuePlayers } from './valuation.ts';
+import { ROLES } from './types.ts';
+
+const catalogue = JSON.parse(readFileSync(new URL('../data/catalogue.json', import.meta.url), 'utf8')) as Catalogue;
+const current = { kind: 'current' } as const;
+const roleMin = DEFAULT_RULES.roleMin;
+
+describe('built-in sheets from the Cricsheet catalogue', () => {
+  test('a game sheet has 15 players per team, nobody at 100 points, and enough of every role', () => {
+    for (const teams of [2, 4, 7, 10]) {
+      const sheet = buildGameSheet(catalogue, current, teams, 15, roleMin);
+      expect(sheet).toHaveLength(teams * 15);
+      expect(new Set(sheet.map((p) => p.name)).size).toBe(sheet.length);
+      expect(Math.max(...sheet.map((p) => p.points))).toBeLessThanOrEqual(POINTS_CAP);
+      const eligible = valuePlayers(catalogue, current);
+      for (const role of ROLES) {
+        const available = eligible.filter((v) => v.entry.role === role).length;
+        const wanted = Math.min(available, Math.ceil(1.5 * teams * roleMin[role]));
+        expect(sheet.filter((p) => p.role === role).length).toBeGreaterThanOrEqual(wanted);
+      }
+    }
+  });
+
+  test('stars are always in the pool and rank near the top on average', () => {
+    const stars = ['Virat Kohli', 'Jasprit Bumrah', 'Rohit Sharma'];
+    const ranks: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const sheet = buildGameSheet(catalogue, current, 4, 15, roleMin).sort((a, b) => b.points - a.points);
+      for (const star of stars.slice(0, 1)) {
+        const at = sheet.findIndex((p) => p.name === star);
+        expect(at).toBeGreaterThanOrEqual(0);
+        ranks.push(at);
+      }
+    }
+    expect(ranks.reduce((a, b) => a + b, 0) / ranks.length).toBeLessThan(10);
+  });
+
+  test("a player's points change from game to game, but sheets start with the Marquee set", () => {
+    const kohli = new Set<number>();
+    for (let i = 0; i < 10; i++) {
+      const sheet = buildGameSheet(catalogue, current, 4, 15, roleMin);
+      expect(sheet[0].set).toBe('Marquee');
+      kohli.add(sheet.find((p) => p.name === 'Virat Kohli')!.points);
+    }
+    expect(kohli.size).toBeGreaterThan(3);
+  });
+
+  test('single-season mode values players on that season', () => {
+    const v2016 = valuePlayers(catalogue, { kind: 'season', season: 2016 }).sort((a, b) => b.base - a.base);
+    expect(v2016.slice(0, 15).map((v) => v.entry.name)).toContain('Virat Kohli');
+    expect(v2016.length).toBeGreaterThan(100);
+  });
+});

@@ -1,0 +1,64 @@
+{
+  "_note": "Cricsheet has no Afghanistan international matches, so these players are marked overseas by hand. intlMatches for Afghan players are approximate (ODI + T20I) and only used for the stature part of the value. Keys are the players' final display names. role overrides are for keepers the stumping data cannot detect.",
+  "Rashid Khan": {
+    "overseas": true,
+    "intlMatches": 200
+  },
+  "Mohammad Nabi": {
+    "overseas": true,
+    "intlMatches": 300
+  },
+  "Mujeeb Rahman": {
+    "overseas": true,
+    "intlMatches": 120
+  },
+  "Rahmanullah Gurbaz": {
+    "overseas": true,
+    "intlMatches": 120,
+    "role": "WK"
+  },
+  "Naveen-ul-Haq": {
+    "overseas": true,
+    "intlMatches": 60
+  },
+  "Noor Ahmad": {
+    "overseas": true,
+    "intlMatches": 30
+  },
+  "Azmatullah Omarzai": {
+    "overseas": true,
+    "intlMatches": 70
+  },
+  "Fazalhaq Farooqi": {
+    "overseas": true,
+    "intlMatches": 80
+  },
+  "Gulbadeen Naib": {
+    "overseas": true,
+    "intlMatches": 140
+  },
+  "Karim Janat": {
+    "overseas": true,
+    "intlMatches": 70
+  },
+  "AM Ghazanfar": {
+    "overseas": true,
+    "intlMatches": 25
+  },
+  "Sediqullah Atal": {
+    "overseas": true,
+    "intlMatches": 25
+  },
+  "T Kohler-Cadmore": {
+    "overseas": true
+  },
+  "GC Viljoen": {
+    "overseas": true
+  },
+  "JPR Scantlebury-Searles": {
+    "overseas": true
+  },
+  "Abishek Porel": {
+    "role": "WK"
+  }
+}

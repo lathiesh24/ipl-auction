@@ -11,7 +11,6 @@
  *          --timer seconds for --auto (default 3).
  */
 import { io, type Socket } from 'socket.io-client';
-import { readFileSync } from 'node:fs';
 import { FRANCHISES } from '../shared/franchises.ts';
 import { formatCr, nextBidAmount, validateBid } from '../shared/rules.ts';
 import type { ClientState, Player, Room, Team } from '../shared/types.ts';
@@ -148,8 +147,6 @@ async function main() {
     await host.emit('host:franchises', { franchises: FRANCHISES.slice(0, teams).map((f) => f.code) });
     await host.emit('team:franchise', { franchise: FRANCHISES[0].code });
     await host.emit('host:rules', { timerSec: Number(opt('timer') ?? 3) });
-    const csv = readFileSync(new globalThis.URL('../public/sample-players.csv', import.meta.url), 'utf8');
-    await host.emit('host:players', { csv });
     const bots = [host, ...(await joinBots(code, teams - 1))];
     console.log(`Room ${code}: ${teams} bot teams, starting.`);
     const start = await host.emit('host:start');

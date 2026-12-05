@@ -3,6 +3,10 @@ export const ROLES: Role[] = ['WK', 'BAT', 'AR', 'BOWL'];
 
 export type Phase = 'lobby' | 'auction' | 'xi' | 'results';
 
+/** Built-in sheets: recent seasons, or one specific IPL season. */
+export type SheetMode = { kind: 'current' } | { kind: 'season'; season: number };
+export type SheetSource = { kind: 'mode'; mode: SheetMode } | { kind: 'csv' };
+
 /** All money values are integer lakhs (₹1 Cr = 100). */
 export interface Rules {
   purse: number;
@@ -73,6 +77,7 @@ export interface Room {
   phase: Phase;
   /** Franchise codes the host picked for this game; one team per franchise. */
   franchises: string[];
+  sheet: SheetSource;
   rules: Rules;
   teams: Team[];
   players: Player[];
@@ -91,4 +96,6 @@ export interface ClientState {
   isHost: boolean;
   serverNow: number;
   queueLeft: number;
+  /** IPL seasons available for built-in sheets; empty when the server has no catalogue. */
+  seasons: number[];
 }

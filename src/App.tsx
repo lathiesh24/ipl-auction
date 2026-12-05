@@ -66,6 +66,10 @@ export function App() {
     <>
       {!connected && <div className="offline">Connection lost. Reconnecting…</div>}
       {screen}
+      <footer className="credit">
+        Player data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a> (Open Data Commons
+        Attribution License). Points are calculated by this app.
+      </footer>
     </>
   );
 }

@@ -39,14 +39,30 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
     expect(ranks.reduce((a, b) => a + b, 0) / ranks.length).toBeLessThan(10);
   });
 
-  test("a player's points change from game to game, but sheets start with the Marquee set", () => {
-    const kohli = new Set<number>();
+  test("a player's points and set change from game to game", () => {
+    const points = new Set<number>();
+    const sets = new Set<string>();
     for (let i = 0; i < 10; i++) {
-      const sheet = buildGameSheet(catalogue, current, 4, 15, roleMin);
-      expect(sheet[0].set).toBe('Marquee');
-      kohli.add(sheet.find((p) => p.name === 'Virat Kohli')!.points);
+      const kohli = buildGameSheet(catalogue, current, 4, 15, roleMin).find((p) => p.name === 'Virat Kohli')!;
+      points.add(kohli.points);
+      sets.add(kohli.set);
     }
-    expect(kohli.size).toBeGreaterThan(3);
+    expect(points.size).toBeGreaterThan(3);
+    expect(sets.size).toBeGreaterThan(3);
+  });
+
+  test('mixed sets: every set has one of the top players and one of the cheapest, and stars are spread out', () => {
+    const sheet = buildGameSheet(catalogue, current, 4, 15, roleMin);
+    const setNames = [...new Set(sheet.map((p) => p.set))];
+    expect(setNames).toHaveLength(Math.ceil(60 / 8));
+    const ranked = [...sheet].sort((a, b) => b.points - a.points);
+    const top = new Set(ranked.slice(0, setNames.length).map((p) => p.set));
+    const bottom = new Set(ranked.slice(-4).map((p) => p.set));
+    expect(top.size).toBe(setNames.length);
+    expect(bottom.size).toBe(4);
+    // Players are grouped by set, so the server's auction order runs set by set.
+    const order = sheet.map((p) => p.set).filter((s, i, a) => s !== a[i - 1]);
+    expect(order).toHaveLength(setNames.length);
   });
 
   test('single-season mode values players on that season', () => {

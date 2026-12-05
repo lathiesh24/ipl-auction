@@ -7,7 +7,7 @@ A live, multiplayer version of the college-fest IPL Auction game. Friends join a
 1. **Create a room.** The host picks which franchises are playing (this sets the number of teams) and shares the 6-letter room code.
 2. **Join.** Each friend joins with the code and claims one of the chosen franchises.
 3. **Set up.** The host picks the player sheet (Current IPL or any season 2008–2026, or their own CSV) and can change the rules.
-4. **Auction.** Players come up one at a time. Every bid resets the clock; when it runs out the player is sold. Unsold players get one more round.
+4. **Auction.** Players come up one at a time, in sets. With a built-in sheet the sets are mixed: each set of 8 holds one player from every points band (one star, one good player … one cheap player) and any role, and which set comes next is random. Players see a player's set only when he comes up. Every bid resets the clock; when it runs out the player is sold. Unsold players get one more round.
 5. **Pick your XI.** Each team chooses 11 from its squad. Nothing is checked until the reveal.
 6. **Reveal.** The host reveals results. XIs that break a rule are marked invalid, with the reason.
 

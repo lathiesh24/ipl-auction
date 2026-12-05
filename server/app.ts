@@ -45,7 +45,7 @@ export async function createApp({ store, staticDir, catalogue = null }: AppOptio
       const teamId = (socket?.data as SocketData | undefined)?.teamId;
       if (!socket || !teamId) continue;
       const state: ClientState = {
-        room: { ...room, queue: [] },
+        room: { ...room, queue: [], players: publicPlayers(room) },
         you: teamId,
         isHost: room.hostTeamId === teamId,
         serverNow: Date.now(),
@@ -173,4 +173,14 @@ export async function createApp({ store, staticDir, catalogue = null }: AppOptio
       await io.close();
     },
   };
+}
+
+/**
+ * What players may see of the pool: everyone with points, sorted by points so the list order says nothing
+ * about the auction order, and no set for players still to come up.
+ */
+function publicPlayers(room: Room): Room['players'] {
+  return room.players
+    .map((p) => (p.status === 'pending' && p.id !== room.current?.playerId ? { ...p, set: '' } : p))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }

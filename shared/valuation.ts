@@ -10,8 +10,7 @@ export const BASE_MAX = 82;
 export const POINTS_CAP = 99;
 const PLAYING_BONUS = 4;
 
-const ROLE_SET_NAME: Record<Role, string> = { WK: 'Wicketkeepers', BAT: 'Batters', AR: 'All-rounders', BOWL: 'Bowlers' };
-const SET_ROLE_ORDER: Role[] = ['BAT', 'WK', 'AR', 'BOWL'];
+const SET_SIZE = 8;
 
 export function modeLabel(mode: SheetMode, catalogue: Pick<Catalogue, 'seasons'>): string {
   if (mode.kind === 'season') return `IPL ${mode.season}`;
@@ -84,10 +83,26 @@ function weightedSample(items: Valued[], count: number, random: () => number): V
     .map((x) => x.v);
 }
 
-/** This game's form: cold (−20%..−8%), normal (±8%) or hot (+8%..+20%). */
-function formMultiplier(random: () => number): number {
+/** Knobs that shape how a game's points are spread; tuned with scripts/balance-sim.ts. */
+export interface PointsOptions {
+  /** >1 makes stars stand further above the rest; <1 flattens the top. */
+  spread: number;
+  /** Points of the weakest eligible player before form; the best stays at the top of the range. */
+  floor: number;
+  /** Largest form swing, e.g. 0.2 = cold −20% .. hot +20%. */
+  formSwing: number;
+  /** Cheap players (below-median value) who get a big boost this game. */
+  breakouts: number;
+  breakoutBoost: [number, number];
+}
+
+export const DEFAULT_POINTS: PointsOptions = { spread: 1, floor: BASE_MIN, formSwing: 0.2, breakouts: 0, breakoutBoost: [1.25, 1.4] };
+
+/** This game's form: a quarter of players cold, half normal, a quarter hot. */
+function formMultiplier(random: () => number, swing: number): number {
   const r = random();
-  const band = r < 0.25 ? [0.8, 0.92] : r < 0.75 ? [0.92, 1.08] : [1.08, 1.2];
+  const mid = 0.4 * swing;
+  const band = r < 0.25 ? [1 - swing, 1 - mid] : r < 0.75 ? [1 - mid, 1 + mid] : [1 + mid, 1 + swing];
   return band[0] + random() * (band[1] - band[0]);
 }
 
@@ -106,6 +121,7 @@ export function buildGameSheet(
   teams: number,
   perTeam: number,
   roleMin: Record<Role, number>,
+  options: PointsOptions = DEFAULT_POINTS,
   random: () => number = Math.random,
 ): Player[] {
   const valued = valuePlayers(catalogue, mode).sort((a, b) => b.base - a.base);
@@ -139,35 +155,42 @@ export function buildGameSheet(
   });
   byRole.forEach((list, i) => picked.push(...weightedSample(list, quota[i], random)));
 
-  const rolled = picked.map((v) => ({
-    v,
-    points: Math.min(POINTS_CAP, Math.round(v.base * formMultiplier(random))),
-    marquee: marquee.includes(v),
-  }));
+  const spreadBase = (base: number) =>
+    options.floor + (BASE_MAX - options.floor) * Math.pow((base - BASE_MIN) / (BASE_MAX - BASE_MIN), options.spread);
+  const medianBase = [...picked].sort((a, b) => a.base - b.base)[Math.floor(picked.length / 2)]?.base ?? 0;
+  const breakoutPool = shuffle(picked.filter((v) => !marquee.includes(v) && v.base < medianBase), random);
+  const breakouts = new Set(breakoutPool.slice(0, options.breakouts));
+  const [lo, hi] = options.breakoutBoost;
+
+  const rolled = picked.map((v) => {
+    let mult = formMultiplier(random, options.formSwing);
+    if (breakouts.has(v)) mult = lo + random() * (hi - lo);
+    return { v, points: Math.min(POINTS_CAP, Math.round(spreadBase(v.base) * mult)) };
+  });
   const ranked = [...rolled].sort((a, b) => b.points - a.points);
 
-  const tierOf = new Map<Valued, number>();
-  for (const role of ROLES) {
-    const list = ranked.filter((r) => !r.marquee && r.v.entry.role === role);
-    list.forEach((r, i) => tierOf.set(r.v, 1 + Math.floor((3 * i) / Math.max(1, list.length))));
+  // Mixed sets: deal players from points bands so every set holds one player per band (a star, a good one,
+  // ... a cheap one) and any role. Which set comes first, and the order inside a set, are random.
+  const setCount = Math.max(1, Math.ceil(ranked.length / SET_SIZE));
+  const sets: (typeof rolled)[] = Array.from({ length: setCount }, () => []);
+  for (let band = 0; band * setCount < ranked.length; band++) {
+    shuffle(ranked.slice(band * setCount, (band + 1) * setCount), random).forEach((r, i) => sets[i].push(r));
   }
-  const setName = (r: (typeof rolled)[number]) =>
-    r.marquee ? 'Marquee' : `${ROLE_SET_NAME[r.v.entry.role]} ${tierOf.get(r.v)}`;
-  const setOrder = (r: (typeof rolled)[number]) =>
-    r.marquee ? 0 : tierOf.get(r.v)! * 10 + SET_ROLE_ORDER.indexOf(r.v.entry.role);
+  // Ids are shuffled too, so they reveal nothing about the order.
+  const ids = shuffle(ranked.map((_, i) => `p${i + 1}`), random);
 
-  return [...rolled]
-    .sort((a, b) => setOrder(a) - setOrder(b) || b.points - a.points)
-    .map((r, i) => ({
-      id: `p${i + 1}`,
+  return sets.flatMap((members, s) =>
+    members.map((r) => ({
+      id: ids.pop()!,
       name: r.v.entry.name,
       role: r.v.entry.role,
       overseas: r.v.entry.overseas,
       basePrice: basePriceFor(ranked.indexOf(r), ranked.length),
       points: r.points,
-      set: setName(r),
+      set: `Set ${s + 1} of ${setCount}`,
       status: 'pending' as const,
       soldTo: null,
       soldFor: null,
-    }));
+    })),
+  );
 }

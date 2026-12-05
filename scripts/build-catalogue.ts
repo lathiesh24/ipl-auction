@@ -247,7 +247,7 @@ function main() {
     if (allStumpings >= 2 || (allStumpings >= 1 && matches < 30)) role = 'WK';
     else {
       const bowlShare = bowl / Math.max(1, bat + bowl);
-      role = bowlShare > 0.62 ? 'BOWL' : bowlShare < 0.2 ? 'BAT' : 'AR';
+      role = bowlShare > 0.75 ? 'BOWL' : bowlShare < 0.12 ? 'BAT' : 'AR';
     }
     entries.push({
       id,

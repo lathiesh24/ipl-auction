@@ -1,5 +1,5 @@
 {
-  "_note": "Cricsheet has no Afghanistan international matches, so these players are marked overseas by hand. intlMatches for Afghan players are approximate (ODI + T20I) and only used for the stature part of the value. Keys are the players' final display names. role overrides are for keepers the stumping data cannot detect.",
+  "_note": "Hand fixes. Cricsheet has no Afghanistan international matches, so those players are marked overseas by hand with approximate intlMatches (ODI + T20I), used only for the stature part of the value. role fixes give players the role they are known for where the stats rule (stumpings, bowling share of points) gets it wrong. Keys are final display names.",
   "Rashid Khan": {
     "overseas": true,
     "intlMatches": 200
@@ -60,5 +60,68 @@
   },
   "Abishek Porel": {
     "role": "WK"
+  },
+  "Donovan Ferreira": {
+    "role": "WK"
+  },
+  "Urvil Patel": {
+    "role": "WK"
+  },
+  "Kartik Sharma": {
+    "role": "WK"
+  },
+  "Riyan Parag": {
+    "role": "AR"
+  },
+  "Shivam Dube": {
+    "role": "AR"
+  },
+  "Venkatesh Iyer": {
+    "role": "AR"
+  },
+  "Cooper Connolly": {
+    "role": "AR"
+  },
+  "Rachin Ravindra": {
+    "role": "AR"
+  },
+  "Jacob Bethell": {
+    "role": "AR"
+  },
+  "Naman Dhir": {
+    "role": "AR"
+  },
+  "Suryansh Shedge": {
+    "role": "AR"
+  },
+  "Prashant Veer": {
+    "role": "AR"
+  },
+  "Jason Holder": {
+    "role": "AR"
+  },
+  "Shardul Thakur": {
+    "role": "AR"
+  },
+  "Mitchell Santner": {
+    "role": "AR"
+  },
+  "Marco Jansen": {
+    "role": "AR"
+  },
+  "Wanindu Hasaranga": {
+    "role": "AR"
+  },
+  "Harpreet Brar": {
+    "role": "AR"
+  },
+  "Anukul Roy": {
+    "role": "AR"
+  },
+  "Pat Cummins": {
+    "role": "BOWL"
+  },
+  "Auqib Nabi": {
+    "role": "BOWL"
   }
 }

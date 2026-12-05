@@ -19,7 +19,8 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
       const eligible = valuePlayers(catalogue, current);
       for (const role of ROLES) {
         const available = eligible.filter((v) => v.entry.role === role).length;
-        const wanted = Math.min(available, Math.ceil(1.5 * teams * roleMin[role]));
+        // Rounded down: 3 keepers + 3 all-rounders per team leave exactly 9 places per team for batters and bowlers.
+        const wanted = Math.min(available, Math.floor(1.5 * teams * roleMin[role]));
         expect(sheet.filter((p) => p.role === role).length).toBeGreaterThanOrEqual(wanted);
       }
       const keepers = eligible.filter((v) => v.entry.role === 'WK').length;
@@ -59,10 +60,12 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
     const setNames = [...new Set(sheet.map((p) => p.set))];
     expect(setNames).toHaveLength(Math.ceil(60 / 8));
     const ranked = [...sheet].sort((a, b) => b.points - a.points);
-    const top = new Set(ranked.slice(0, setNames.length).map((p) => p.set));
-    const bottom = new Set(ranked.slice(-4).map((p) => p.set));
-    expect(top.size).toBe(setNames.length);
-    expect(bottom.size).toBe(4);
+    // Players clearly in the top band (ahead of any tie at its edge) are all in different sets; same for the bottom band.
+    const topBand = ranked.filter((p) => p.points > ranked[setNames.length].points);
+    const bottomBand = ranked.filter((p) => p.points < ranked[ranked.length - 5].points);
+    expect(new Set(topBand.map((p) => p.set)).size).toBe(topBand.length);
+    expect(new Set(bottomBand.map((p) => p.set)).size).toBe(bottomBand.length);
+    expect(topBand.length).toBeGreaterThan(3);
     for (const name of setNames) {
       const inSet = sheet.filter((p) => p.set === name);
       for (const role of ROLES) expect(inSet.some((p) => p.role === role), `${name} has a ${role}`).toBe(true);

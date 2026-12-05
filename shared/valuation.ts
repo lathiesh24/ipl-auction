@@ -198,7 +198,7 @@ export function buildGameSheet(
     const i = ROLES.indexOf(role);
     const max = CAP_PER_TEAM * teams - marquee.filter((v) => v.entry.role === role).length;
     while (quota[i] > Math.max(0, max)) {
-      const takers = ROLES.map((r, j) => j).filter((j) => !CAPPED_ROLES.includes(ROLES[j]) && quota[j] < byRole[j].length);
+      const takers = ROLES.map((_, j) => j).filter((j) => !CAPPED_ROLES.includes(ROLES[j]) && quota[j] < byRole[j].length);
       if (!takers.length) break;
       const j = takers.reduce((a, b) => (quota[a] <= quota[b] ? a : b));
       quota[i]--;

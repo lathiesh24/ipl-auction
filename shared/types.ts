@@ -22,6 +22,8 @@ export interface Player {
   overseas: boolean;
   basePrice: number;
   points: number;
+  /** Auction set from the sheet, e.g. "Marquee"; empty when the sheet has no sets. */
+  set: string;
   status: 'pending' | 'sold' | 'unsold';
   soldTo: string | null;
   soldFor: number | null;
@@ -74,6 +76,7 @@ export interface Room {
   rules: Rules;
   teams: Team[];
   players: Player[];
+  /** Upcoming player ids. Server-only: clients receive an empty list and ClientState.queueLeft. */
   queue: string[];
   round: 1 | 2;
   current: Lot | null;
@@ -87,4 +90,5 @@ export interface ClientState {
   you: string;
   isHost: boolean;
   serverNow: number;
+  queueLeft: number;
 }

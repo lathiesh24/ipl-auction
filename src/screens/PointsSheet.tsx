@@ -5,6 +5,7 @@ import { TeamBadge, teamById } from '../ui.tsx';
 
 export function PointsSheet({ room, collapsible = false }: { room: Room; collapsible?: boolean }) {
   const [open, setOpen] = useState(!collapsible);
+  const hasSets = room.players.some((p) => p.set);
   return (
     <section className="sheet">
       <div className="sheet-head">
@@ -21,6 +22,7 @@ export function PointsSheet({ room, collapsible = false }: { room: Room; collaps
             <thead>
               <tr>
                 <th>Player</th>
+                {hasSets && <th>Set</th>}
                 <th>Role</th>
                 <th className="num">Base</th>
                 <th className="num">Points</th>
@@ -34,6 +36,7 @@ export function PointsSheet({ room, collapsible = false }: { room: Room; collaps
                     {p.name}
                     {p.overseas && <span className="os-mark" title="Overseas"> ✈</span>}
                   </td>
+                  {hasSets && <td className="muted">{p.set}</td>}
                   <td>{p.role}</td>
                   <td className="num">{formatCr(p.basePrice)}</td>
                   <td className="num strong">{p.points}</td>

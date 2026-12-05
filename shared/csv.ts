@@ -10,7 +10,7 @@ export interface CsvResult {
 const TRUE = ['yes', 'y', 'true', '1'];
 const FALSE = ['no', 'n', 'false', '0', ''];
 
-/** Columns: name, role, overseas, base_price_lakh, points */
+/** Columns: name, role, overseas, base_price_lakh, points, and optionally set */
 export function parsePlayersCsv(text: string): CsvResult {
   const parsed = Papa.parse<Record<string, string>>(text.trim(), {
     header: true,
@@ -49,6 +49,7 @@ export function parsePlayersCsv(text: string): CsvResult {
       overseas: TRUE.includes(overseasRaw),
       basePrice,
       points,
+      set: (row.set ?? '').trim(),
       status: 'pending',
       soldTo: null,
       soldFor: null,

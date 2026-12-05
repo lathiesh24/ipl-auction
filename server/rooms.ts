@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { parsePlayersCsv } from '../shared/csv.ts';
 import { FRANCHISES, franchiseByCode } from '../shared/franchises.ts';
-import { DEFAULT_RULES, computeResults, selectPool, validateBid, type BidCheck } from '../shared/rules.ts';
+import { DEFAULT_RULES, auctionOrder, computeResults, selectPool, shuffle, validateBid, type BidCheck } from '../shared/rules.ts';
 import type { Room, Rules, Team } from '../shared/types.ts';
 import { ROLES } from '../shared/types.ts';
 
@@ -189,7 +189,7 @@ export class RoomManager {
     if (!room.players.length) throw new GameError('Upload the points sheet first');
     for (const t of room.teams) t.purseLeft = room.rules.purse;
     room.players = selectPool(room.players, room.teams.length, room.rules.poolPerTeam);
-    room.queue = room.players.map((p) => p.id);
+    room.queue = auctionOrder(room.players);
     room.phase = 'auction';
     this.nextLot(room);
     this.onChange(stored);
@@ -313,7 +313,7 @@ export class RoomManager {
       if (unsold.length) {
         room.round = 2;
         for (const p of unsold) p.status = 'pending';
-        room.queue = unsold.map((p) => p.id);
+        room.queue = shuffle(unsold).map((p) => p.id);
       }
     }
     const playerId = room.queue.shift();

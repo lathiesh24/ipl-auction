@@ -112,7 +112,7 @@ export function Lobby({ state, onLeave }: { state: ClientState; clockOffset: num
           <section>
             <h2>Points sheet</h2>
             <p className="muted">
-              CSV with columns <code>name, role, overseas, base_price_lakh, points</code>. Role is WK, BAT, AR or BOWL.
+              CSV with columns <code>name, role, overseas, base_price_lakh, points, set</code>. Role is WK, BAT, AR or BOWL. Sets run in sheet order; players inside a set come up in random order.
             </p>
             <div className="row">
               <label className="btn">

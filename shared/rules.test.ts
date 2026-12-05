@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { parsePlayersCsv } from './csv.ts';
-import { DEFAULT_RULES, computeResults, nextBidAmount, selectPool, validateBid } from './rules.ts';
+import { DEFAULT_RULES, auctionOrder, computeResults, nextBidAmount, selectPool, validateBid } from './rules.ts';
 import type { Player, Role, Room, Team } from './types.ts';
 
 function player(id: string, role: Role, points: number, overseas = false): Player {
-  return { id, name: id, role, overseas, basePrice: 100, points, status: 'sold', soldTo: null, soldFor: null };
+  return { id, name: id, role, overseas, basePrice: 100, points, set: '', status: 'sold', soldTo: null, soldFor: null };
 }
 
 function team(id: string, squad: string[], xi: string[] | null, purseLeft = 1000): Team {
@@ -141,6 +141,27 @@ describe('selectPool', () => {
 
   test('rounding still gives exactly teams × perTeam players', () => {
     for (const teams of [2, 3, 5, 7, 9]) expect(selectPool(sheet, teams, 13)).toHaveLength(teams * 13);
+  });
+});
+
+describe('auctionOrder', () => {
+  test('runs sets in sheet order and shuffles players inside each set', () => {
+    const players = [
+      { ...player('m1', 'BAT', 90), set: 'Marquee' },
+      { ...player('m2', 'BAT', 90), set: 'Marquee' },
+      { ...player('m3', 'BAT', 90), set: 'Marquee' },
+      { ...player('b1', 'BOWL', 80), set: 'Bowlers' },
+      { ...player('b2', 'BOWL', 80), set: 'Bowlers' },
+      { ...player('m4', 'BAT', 90), set: 'Marquee' },
+    ];
+    const orders = new Set<string>();
+    for (let i = 0; i < 50; i++) {
+      const order = auctionOrder(players);
+      expect(order.slice(0, 4).sort()).toEqual(['m1', 'm2', 'm3', 'm4']);
+      expect(order.slice(4).sort()).toEqual(['b1', 'b2']);
+      orders.add(order.join());
+    }
+    expect(orders.size).toBeGreaterThan(1);
   });
 });
 

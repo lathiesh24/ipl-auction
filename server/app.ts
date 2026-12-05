@@ -42,7 +42,13 @@ export async function createApp({ store, staticDir }: AppOptions): Promise<App> 
       const socket = io.sockets.sockets.get(id) as Socket | undefined;
       const teamId = (socket?.data as SocketData | undefined)?.teamId;
       if (!socket || !teamId) continue;
-      const state: ClientState = { room, you: teamId, isHost: room.hostTeamId === teamId, serverNow: Date.now() };
+      const state: ClientState = {
+        room: { ...room, queue: [] },
+        you: teamId,
+        isHost: room.hostTeamId === teamId,
+        serverNow: Date.now(),
+        queueLeft: room.queue.length,
+      };
       socket.emit('state', state);
     }
   };

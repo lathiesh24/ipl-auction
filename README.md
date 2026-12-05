@@ -29,15 +29,16 @@ A live, multiplayer version of the college-fest IPL Auction game. Friends join a
 A CSV with these columns (header row required):
 
 ```
-name,role,overseas,base_price_lakh,points
-Virat Kohli,BAT,no,200,97
-Rashid Khan,BOWL,yes,200,96
+name,role,overseas,base_price_lakh,points,set
+Virat Kohli,BAT,no,200,97,Marquee
+Rashid Khan,BOWL,yes,200,96,Marquee
 ```
 
 - `role`: `WK`, `BAT`, `AR` or `BOWL`
 - `overseas`: `yes` or `no`
 - `base_price_lakh`: whole number in lakhs (200 = ₹2 Cr)
-- Order matters: players are auctioned in sheet order, and when the pool is trimmed the top players of each role are kept.
+- `set` (optional): sets are auctioned in the order they first appear in the sheet. Players inside a set come up in a random order, and nobody's screen receives the upcoming order.
+- When the pool is trimmed, the top players of each role (in sheet order) are kept.
 
 `public/sample-players.csv` has 150 real IPL players. **Its points are placeholders** generated from list position; replace them with your own sheet.
 

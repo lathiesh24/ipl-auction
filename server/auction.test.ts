@@ -4,10 +4,11 @@ import type { ClientState } from '../shared/types.ts';
 import { createApp, type App } from './app.ts';
 import { MemoryStore } from './store.ts';
 
-const CSV = `name,role,overseas,base_price_lakh,points
-Alpha,BAT,no,100,80
-Bravo,BOWL,yes,50,70
-Charlie,AR,no,50,60`;
+// One player per set so the auction order is fixed for these tests.
+const CSV = `name,role,overseas,base_price_lakh,points,set
+Alpha,BAT,no,100,80,Set 1
+Bravo,BOWL,yes,50,70,Set 2
+Charlie,AR,no,50,60,Set 3`;
 
 const TIMER_SEC = 0.4;
 
@@ -84,7 +85,9 @@ describe('live auction over sockets', () => {
     const { host, guest } = await setupRoom();
     expect((await guest.emit('host:start')).error).toBe('Only the host can do that');
     await host.emit('host:start');
-    await guest.waitFor((s) => s.room.phase === 'auction');
+    const started = await guest.waitFor((s) => s.room.phase === 'auction');
+    expect(started.room.queue).toEqual([]);
+    expect(started.queueLeft).toBe(2);
 
     // Lot 1 (Alpha): host opens at base, guest outbids, timer expires -> guest buys at 1.2 Cr.
     expect(await host.emit('bid')).toMatchObject({ ok: true, amount: 100 });

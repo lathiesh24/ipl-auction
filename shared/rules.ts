@@ -32,6 +32,25 @@ export function selectPool(players: Player[], teams: number, perTeam: number): P
   return players.filter((p) => keep.has(p.id));
 }
 
+/**
+ * Auction order: sets run in the order they first appear in the sheet;
+ * players inside each set are shuffled so nobody knows who comes next.
+ */
+export function auctionOrder(players: Player[], random: () => number = Math.random): string[] {
+  const sets = new Map<string, Player[]>();
+  for (const p of players) sets.set(p.set, [...(sets.get(p.set) ?? []), p]);
+  return [...sets.values()].flatMap((group) => shuffle(group, random).map((p) => p.id));
+}
+
+export function shuffle<T>(items: T[], random: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export function increment(current: number): number {
   if (current < 200) return 20;
   if (current < 500) return 25;

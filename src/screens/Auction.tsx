@@ -40,7 +40,7 @@ export function Auction({ state, clockOffset }: GameProps) {
       <header className="auction-head">
         <span className="room-chip">{room.code}</span>
         <span className="muted">
-          {room.round === 2 ? 'Unsold round' : 'Main round'} · {room.queue.length} left after this
+          {room.round === 2 ? 'Unsold round' : player.set || 'Main round'}, {state.queueLeft} to go
         </span>
         <span className="purse-chip">
           <TeamBadge team={me} size="sm" /> {formatCr(me.purseLeft)} · {me.squad.length}/{room.rules.maxSquad}
@@ -64,6 +64,7 @@ export function Auction({ state, clockOffset }: GameProps) {
 
       <section className="lot">
         <div className="lot-card">
+          {player.set && room.round === 1 && <p className="set-name">{player.set}</p>}
           <PlayerTags player={player} />
           <h1 className="lot-name">{player.name}</h1>
           <dl className="lot-stats">

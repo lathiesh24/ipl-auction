@@ -891,3 +891,9 @@ tr.is-live td {
   background: var(--surface);
   border-radius: 0 var(--r-md) var(--r-md) 0;
 }
+
+.set-name {
+  margin: 0 0 10px;
+  font: 700 1rem var(--display);
+  color: var(--amber);
+}

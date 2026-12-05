@@ -11,6 +11,7 @@ export const POINTS_CAP = 99;
 const PLAYING_BONUS = 4;
 
 const SET_SIZE = 8;
+const KEEPERS_PER_TEAM = 3;
 
 export function modeLabel(mode: SheetMode, catalogue: Pick<Catalogue, 'seasons'>): string {
   if (mode.kind === 'season') return `IPL ${mode.season}`;
@@ -106,6 +107,40 @@ function formMultiplier(random: () => number, swing: number): number {
   return band[0] + random() * (band[1] - band[0]);
 }
 
+/**
+ * Mixed sets: players are dealt from points bands so every set holds one player per band (a star, a good one,
+ * ... a cheap one). Then players of the same band are swapped between sets until every set has each role,
+ * where the pool has enough of that role. Which set comes first, and the order inside a set, are random.
+ */
+export function mixedSets<T>(ranked: T[], setCount: number, roleOf: (t: T) => Role, random: () => number): T[][] {
+  const sets: T[][] = Array.from({ length: setCount }, () => []);
+  const band = new Map<T, number>();
+  for (let b = 0; b * setCount < ranked.length; b++) {
+    shuffle(ranked.slice(b * setCount, (b + 1) * setCount), random).forEach((t, i) => {
+      sets[i].push(t);
+      band.set(t, b);
+    });
+  }
+  const count = (set: T[], role: Role) => set.filter((t) => roleOf(t) === role).length;
+  for (const role of ROLES) {
+    for (const needy of sets) {
+      if (count(needy, role) > 0) continue;
+      swap: for (const donor of sets) {
+        if (count(donor, role) < 2) continue;
+        for (const y of donor.filter((t) => roleOf(t) === role)) {
+          // Give away only a player whose role the needy set has twice, so it stays covered there.
+          const x = needy.find((t) => band.get(t) === band.get(y) && count(needy, roleOf(t)) > 1);
+          if (!x) continue;
+          needy[needy.indexOf(x)] = y;
+          donor[donor.indexOf(y)] = x;
+          break swap;
+        }
+      }
+    }
+  }
+  return sets;
+}
+
 function basePriceFor(rank: number, size: number): number {
   const q = rank / Math.max(1, size);
   return q < 0.1 ? 200 : q < 0.3 ? 150 : q < 0.55 ? 100 : q < 0.8 ? 75 : 50;
@@ -142,10 +177,13 @@ export function buildGameSheet(
       left--;
     }
   }
-  // Guarantee 1.5× what the XIs need of each role, so one unsold keeper can't decide the game.
+  // Guarantee 1.5× what the XIs need of each role and 3 keepers per team, so one unsold keeper can't decide
+  // the game, and at least one of each role for every set. Capped by how many the data has.
+  const setCount = Math.max(1, Math.ceil(target / SET_SIZE));
   ROLES.forEach((role, i) => {
     const inMarquee = marquee.filter((v) => v.entry.role === role).length;
-    const need = Math.min(byRole[i].length, Math.ceil(1.5 * teams * roleMin[role]) - inMarquee);
+    const wanted = Math.max(Math.ceil(1.5 * teams * roleMin[role]), setCount, role === 'WK' ? KEEPERS_PER_TEAM * teams : 0);
+    const need = Math.min(byRole[i].length, wanted - inMarquee);
     while (quota[i] < need) {
       const donor = quota.indexOf(Math.max(...quota.filter((_, j) => j !== i)));
       if (donor === i || quota[donor] <= 0) break;
@@ -169,13 +207,7 @@ export function buildGameSheet(
   });
   const ranked = [...rolled].sort((a, b) => b.points - a.points);
 
-  // Mixed sets: deal players from points bands so every set holds one player per band (a star, a good one,
-  // ... a cheap one) and any role. Which set comes first, and the order inside a set, are random.
-  const setCount = Math.max(1, Math.ceil(ranked.length / SET_SIZE));
-  const sets: (typeof rolled)[] = Array.from({ length: setCount }, () => []);
-  for (let band = 0; band * setCount < ranked.length; band++) {
-    shuffle(ranked.slice(band * setCount, (band + 1) * setCount), random).forEach((r, i) => sets[i].push(r));
-  }
+  const sets = mixedSets(ranked, Math.max(1, Math.ceil(ranked.length / SET_SIZE)), (r) => r.v.entry.role, random);
   // Ids are shuffled too, so they reveal nothing about the order.
   const ids = shuffle(ranked.map((_, i) => `p${i + 1}`), random);
 

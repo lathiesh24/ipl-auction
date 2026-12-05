@@ -22,6 +22,8 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
         const wanted = Math.min(available, Math.ceil(1.5 * teams * roleMin[role]));
         expect(sheet.filter((p) => p.role === role).length).toBeGreaterThanOrEqual(wanted);
       }
+      const keepers = eligible.filter((v) => v.entry.role === 'WK').length;
+      expect(sheet.filter((p) => p.role === 'WK').length).toBe(Math.min(keepers, 3 * teams));
     }
   });
 
@@ -60,6 +62,10 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
     const bottom = new Set(ranked.slice(-4).map((p) => p.set));
     expect(top.size).toBe(setNames.length);
     expect(bottom.size).toBe(4);
+    for (const name of setNames) {
+      const inSet = sheet.filter((p) => p.set === name);
+      for (const role of ROLES) expect(inSet.some((p) => p.role === role), `${name} has a ${role}`).toBe(true);
+    }
     // Players are grouped by set, so the server's auction order runs set by set.
     const order = sheet.map((p) => p.set).filter((s, i, a) => s !== a[i - 1]);
     expect(order).toHaveLength(setNames.length);

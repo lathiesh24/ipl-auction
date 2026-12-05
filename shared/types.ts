@@ -1,0 +1,90 @@
+export type Role = 'WK' | 'BAT' | 'AR' | 'BOWL';
+export const ROLES: Role[] = ['WK', 'BAT', 'AR', 'BOWL'];
+
+export type Phase = 'lobby' | 'auction' | 'xi' | 'results';
+
+/** All money values are integer lakhs (₹1 Cr = 100). */
+export interface Rules {
+  purse: number;
+  maxSquad: number;
+  xiSize: number;
+  maxOverseasInXI: number;
+  roleMin: Record<Role, number>;
+  timerSec: number;
+  /** Players in the auction per team; 0 uses the whole sheet. */
+  poolPerTeam: number;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  role: Role;
+  overseas: boolean;
+  basePrice: number;
+  points: number;
+  status: 'pending' | 'sold' | 'unsold';
+  soldTo: string | null;
+  soldFor: number | null;
+}
+
+export interface Team {
+  id: string;
+  ownerName: string;
+  franchise: string | null;
+  purseLeft: number;
+  squad: string[];
+  xi: string[] | null;
+  connected: boolean;
+}
+
+export interface Lot {
+  playerId: string;
+  bid: number | null;
+  leader: string | null;
+  endsAt: number | null;
+  pausedRemainingMs: number | null;
+}
+
+export interface Sale {
+  playerId: string;
+  teamId: string;
+  price: number;
+}
+
+export interface LastResult {
+  playerId: string;
+  teamId: string | null;
+  price: number | null;
+}
+
+export interface TeamResult {
+  teamId: string;
+  points: number;
+  purseLeft: number;
+  valid: boolean;
+  problems: string[];
+}
+
+export interface Room {
+  code: string;
+  hostTeamId: string;
+  phase: Phase;
+  /** Franchise codes the host picked for this game; one team per franchise. */
+  franchises: string[];
+  rules: Rules;
+  teams: Team[];
+  players: Player[];
+  queue: string[];
+  round: 1 | 2;
+  current: Lot | null;
+  history: Sale[];
+  lastResult: LastResult | null;
+  results: TeamResult[] | null;
+}
+
+export interface ClientState {
+  room: Room;
+  you: string;
+  isHost: boolean;
+  serverNow: number;
+}

@@ -1,0 +1,95 @@
+import type { Player, Room, Rules, Team, TeamResult } from './types.ts';
+import { ROLES } from './types.ts';
+
+export const DEFAULT_RULES: Rules = {
+  purse: 10000,
+  maxSquad: 15,
+  xiSize: 11,
+  maxOverseasInXI: 4,
+  roleMin: { WK: 1, BAT: 3, AR: 1, BOWL: 3 },
+  timerSec: 15,
+  poolPerTeam: 15,
+};
+
+/**
+ * Picks the auction pool: teams × perTeam players, keeping the sheet's role mix
+ * and taking each role's players from the top of the sheet. Sheet order is kept.
+ */
+export function selectPool(players: Player[], teams: number, perTeam: number): Player[] {
+  const target = teams * perTeam;
+  if (perTeam <= 0 || players.length <= target) return players;
+  const byRole = ROLES.map((role) => players.filter((p) => p.role === role));
+  const exact = byRole.map((list) => (target * list.length) / players.length);
+  const quota = exact.map(Math.floor);
+  let left = target - quota.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    quota[i]++;
+    left--;
+  }
+  const keep = new Set(byRole.flatMap((list, i) => list.slice(0, quota[i]).map((p) => p.id)));
+  return players.filter((p) => keep.has(p.id));
+}
+
+export function increment(current: number): number {
+  if (current < 200) return 20;
+  if (current < 500) return 25;
+  return 50;
+}
+
+export function nextBidAmount(current: number | null, basePrice: number): number {
+  return current === null ? basePrice : current + increment(current);
+}
+
+export function formatCr(lakhs: number): string {
+  if (lakhs < 100) return `₹${lakhs} L`;
+  return `₹${(lakhs / 100).toFixed(2).replace(/\.?0+$/, '')} Cr`;
+}
+
+export type BidCheck = { ok: true; amount: number } | { ok: false; reason: string };
+
+/** Only purse, squad cap and leadership are enforced live; everything else is judged at the reveal. */
+export function validateBid(room: Room, teamId: string): BidCheck {
+  if (room.phase !== 'auction' || !room.current) return { ok: false, reason: 'No player is up for auction' };
+  if (room.current.endsAt === null) return { ok: false, reason: 'Auction is paused' };
+  const team = room.teams.find((t) => t.id === teamId);
+  if (!team) return { ok: false, reason: 'Unknown team' };
+  if (room.current.leader === teamId) return { ok: false, reason: 'You are already the highest bidder' };
+  if (team.squad.length >= room.rules.maxSquad) return { ok: false, reason: `Squad full (${room.rules.maxSquad})` };
+  const player = room.players.find((p) => p.id === room.current!.playerId)!;
+  const amount = nextBidAmount(room.current.bid, player.basePrice);
+  if (amount > team.purseLeft) return { ok: false, reason: 'Not enough purse left' };
+  return { ok: true, amount };
+}
+
+export function validateXI(team: Team, players: Player[], rules: Rules): string[] {
+  if (!team.xi) return ['XI not submitted'];
+  const problems: string[] = [];
+  const xi = team.xi;
+  if (new Set(xi).size !== xi.length) problems.push('Same player picked twice');
+  if (xi.length !== rules.xiSize) problems.push(`XI has ${xi.length} players, needs ${rules.xiSize}`);
+  const notOwned = xi.filter((id) => !team.squad.includes(id));
+  if (notOwned.length) problems.push('XI contains players not in the squad');
+  const chosen = players.filter((p) => xi.includes(p.id));
+  const overseas = chosen.filter((p) => p.overseas).length;
+  if (overseas > rules.maxOverseasInXI) problems.push(`${overseas} overseas players (max ${rules.maxOverseasInXI})`);
+  for (const role of ROLES) {
+    const have = chosen.filter((p) => p.role === role).length;
+    if (have < rules.roleMin[role]) problems.push(`${have} ${role} (min ${rules.roleMin[role]})`);
+  }
+  return problems;
+}
+
+export function computeResults(room: Room): TeamResult[] {
+  const results = room.teams.map((team) => {
+    const problems = validateXI(team, room.players, room.rules);
+    const points = (team.xi ?? [])
+      .filter((id) => team.squad.includes(id))
+      .reduce((sum, id) => sum + (room.players.find((p) => p.id === id)?.points ?? 0), 0);
+    return { teamId: team.id, points, purseLeft: team.purseLeft, valid: problems.length === 0, problems };
+  });
+  return results.sort(
+    (a, b) => Number(b.valid) - Number(a.valid) || b.points - a.points || b.purseLeft - a.purseLeft,
+  );
+}

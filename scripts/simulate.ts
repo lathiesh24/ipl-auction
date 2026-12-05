@@ -75,7 +75,12 @@ class Bot {
     const room = s.room;
     if (room.phase === 'auction' && room.current && !this.pending) {
       const check = validateBid(room, s.you);
-      if (!check.ok) return;
+      if (!check.ok) {
+        // No state arrives when bidding opens, so look again then.
+        const wait = room.current.startsAt - Date.now();
+        if (wait > 0) setTimeout(() => this.react(), wait + 20);
+        return;
+      }
       const player = room.players.find((p) => p.id === room.current!.playerId)!;
       if (nextBidAmount(room.current.bid, player.basePrice) > this.limitFor(room, player)) return;
       this.pending = true;

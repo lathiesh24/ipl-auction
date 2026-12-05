@@ -46,7 +46,7 @@ describe('nextBidAmount', () => {
 });
 
 describe('validateBid', () => {
-  const lot = { playerId: 'p1', bid: 300, leader: 'b', endsAt: Date.now() + 10000, pausedRemainingMs: null };
+  const lot = { newSet: false, startsAt: 0, playerId: 'p1', bid: 300, leader: 'b', endsAt: Date.now() + 10000, pausedRemainingMs: null, bids: [] };
   const players = [player('p1', 'BAT', 90, true)];
 
   test('allows a bid exactly equal to the purse left', () => {
@@ -69,7 +69,7 @@ describe('validateBid', () => {
   test('blocks the current leader and bids while paused', () => {
     const r = room({ players, current: lot, teams: [team('a', [], null), team('b', [], null)] });
     expect(validateBid(r, 'b').ok).toBe(false);
-    r.current = { ...lot, endsAt: null, pausedRemainingMs: 5000 };
+    r.current = { ...lot, endsAt: null, pausedRemainingMs: 5000, bids: [] };
     expect(validateBid(r, 'a')).toMatchObject({ ok: false, reason: 'Auction is paused' });
   });
 });

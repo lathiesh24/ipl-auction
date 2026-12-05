@@ -58,8 +58,8 @@ async function client(port: number): Promise<Client> {
   return c;
 }
 
-async function setupRoom(store = new MemoryStore()) {
-  app = await createApp({ store });
+async function setupRoom(store = new MemoryStore(), resultPauseMs = 0, setBreakSec = 0) {
+  app = await createApp({ store, resultPauseMs });
   const port = await app.listen(0);
   const host = await client(port);
   const guest = await client(port);
@@ -75,7 +75,7 @@ async function setupRoom(store = new MemoryStore()) {
   expect((await third.emit('room:join', { code: created.code, name: 'Third' })).error).toBe('Room is full (2 teams)');
   expect((await host.emit('host:franchises', { franchises: ['MI'] })).error).toBe('CSK is already claimed by Host');
   await guest.emit('team:franchise', { franchise: 'MI' });
-  await host.emit('host:rules', { timerSec: TIMER_SEC });
+  await host.emit('host:rules', { timerSec: TIMER_SEC, setBreakSec });
   expect(await host.emit('host:players', { csv: CSV })).toMatchObject({ ok: true });
   return { host, guest, port, code: created.code as string, hostToken: created.token as string, store };
 }
@@ -93,6 +93,11 @@ describe('live auction over sockets', () => {
     expect(await host.emit('bid')).toMatchObject({ ok: true, amount: 100 });
     expect((await host.emit('bid')).error).toBe('You are already the highest bidder');
     expect(await guest.emit('bid')).toMatchObject({ ok: true, amount: 120 });
+    const fed = await host.waitFor((s) => s.room.current?.bids.length === 2);
+    expect(fed.room.current!.bids).toEqual([
+      { teamId: guest.latest().you, amount: 120 },
+      { teamId: host.latest().you, amount: 100 },
+    ]);
     const afterAlpha = await host.waitFor((s) => s.room.lastResult?.playerId === 'p1');
     expect(afterAlpha.room.lastResult).toEqual({ playerId: 'p1', teamId: guest.latest().you, price: 120 });
     expect(afterAlpha.room.teams.find((t) => t.id === guest.latest().you)!.purseLeft).toBe(10000 - 120);
@@ -119,6 +124,64 @@ describe('live auction over sockets', () => {
     const guestResult = results.find((r) => r.teamId === guest.latest().you)!;
     expect(guestResult.points).toBe(150);
     expect(guestResult.problems).toContain('XI has 2 players, needs 11');
+  });
+
+  test('after a sale, everyone sees the result before the next player opens for bids', async () => {
+    const { host, guest } = await setupRoom(new MemoryStore(), 400);
+    await host.emit('host:start');
+    await guest.waitFor((s) => s.room.phase === 'auction');
+    await host.emit('bid');
+    const next = await guest.waitFor((s) => s.room.current?.playerId === 'p2');
+    expect(next.room.lastResult).toMatchObject({ playerId: 'p1', teamId: host.latest().you });
+    expect((await guest.emit('bid')).error).toBe('Bidding has not opened yet');
+    const lot = next.room.current!;
+    expect(lot.endsAt! - lot.startsAt).toBe(TIMER_SEC * 1000);
+    await new Promise((r) => setTimeout(r, Math.max(0, lot.startsAt - Date.now()) + 50));
+    expect(await guest.emit('bid')).toMatchObject({ ok: true });
+  });
+
+  test('a new set waits for the set break before bidding opens', async () => {
+    const { host, guest } = await setupRoom(new MemoryStore(), 0, 1);
+    await host.emit('host:start');
+    const first = await guest.waitFor((s) => s.room.phase === 'auction');
+    expect(first.room.current!.newSet).toBe(false);
+
+    // Nobody bids on Alpha (Set 1); Bravo opens Set 2 after the 1 s break.
+    const second = await guest.waitFor((s) => s.room.current?.playerId !== first.room.current!.playerId);
+    const lot = second.room.current!;
+    expect(lot.newSet).toBe(true);
+    expect(lot.startsAt - second.serverNow).toBeGreaterThan(800);
+    expect((await guest.emit('bid')).error).toBe('Bidding has not opened yet');
+    await new Promise((r) => setTimeout(r, Math.max(0, lot.startsAt - Date.now()) + 50));
+    expect(await guest.emit('bid')).toMatchObject({ ok: true });
+  });
+
+  test('the host sets the rules when creating the room', async () => {
+    app = await createApp({ store: new MemoryStore() });
+    const port = await app.listen(0);
+    const host = await client(port);
+    const bad = await host.emit('room:create', { name: 'Host', rules: { xiSize: 11, roleMin: { WK: 3, BAT: 4, AR: 2, BOWL: 4 } } });
+    expect(bad.error).toBe('Role minimums add up to 13, more than the 11 in the XI');
+    const small = await host.emit('room:create', { name: 'Host', rules: { xiSize: 8, maxSquad: 8, poolPerTeam: 8, roleMin: { WK: 1, BAT: 2, AR: 1, BOWL: 2 } } });
+    expect(small.ok).toBe(true);
+    const thin = await host.emit('room:create', { name: 'Host', rules: { maxSquad: 15, poolPerTeam: 9 } });
+    expect(thin.error).toBe('The auction has 9 players per team, fewer than the XI (11)');
+    const ok = await host.emit('room:create', { name: 'Host', rules: { purse: 12000, timerSec: 10 } });
+    expect(ok.ok).toBe(true);
+    const state = await host.waitFor((s) => s.room.code === ok.code);
+    expect(state.room.rules).toMatchObject({ purse: 12000, timerSec: 10, xiSize: 11 });
+    expect(state.room.teams[0].purseLeft).toBe(12000);
+  });
+
+  test('rules that cannot fit are rejected whole, leaving the old rules', async () => {
+    const { host } = await setupRoom();
+    const before = host.latest().room.rules;
+    const res = await host.emit('host:rules', { purse: 5000, roleMin: { WK: 2, BAT: 4, AR: 2, BOWL: 4 } });
+    expect(res.error).toBe('Role minimums add up to 12, more than the 11 in the XI');
+    expect((await host.emit('host:rules', { xiSize: 11, maxSquad: 10 })).error).toBe('The XI (11) is bigger than the squad limit (10)');
+    expect((await host.emit('host:rules', { purse: 5000 })).ok).toBe(true);
+    const after = await host.waitFor((s) => s.room.rules.purse === 5000);
+    expect(after.room.rules.roleMin).toEqual(before.roleMin);
   });
 
   test('simultaneous bids are serialized: never two accepted at the same price', async () => {

@@ -207,7 +207,8 @@ function main() {
     }
   }
 
-  const intl = new Map<string, { matches: number; overseas: boolean; stumpings: number }>();
+  // Composite sides (Asia XI, World XI) don't decide nationality: anyone who has played for India is Indian.
+  const intl = new Map<string, { matches: number; india: boolean; other: boolean; stumpings: number }>();
   for (const dir of ['t20s_male_json', 'odis_male_json']) {
     const matches = readMatches(dir);
     console.log(`${dir}: ${matches.length}`);
@@ -216,9 +217,10 @@ function main() {
         for (const name of list) {
           const pid = m.info.registry.people[name];
           if (!pid || !players.has(pid)) continue;
-          const e = intl.get(pid) ?? { matches: 0, overseas: false, stumpings: 0 };
+          const e = intl.get(pid) ?? { matches: 0, india: false, other: false, stumpings: 0 };
           e.matches++;
-          if (team !== 'India') e.overseas = true;
+          if (team === 'India') e.india = true;
+          else e.other = true;
           intl.set(pid, e);
         }
       }
@@ -253,7 +255,7 @@ function main() {
       id,
       name: p.name,
       role,
-      overseas: intl.get(id)?.overseas ?? false,
+      overseas: Boolean(intl.get(id)?.other && !intl.get(id)?.india),
       intlMatches: intl.get(id)?.matches ?? 0,
       seasons: Object.fromEntries([...p.seasons].sort((a, b) => a[0] - b[0])),
     });

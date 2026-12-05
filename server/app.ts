@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import type { Catalogue } from '../shared/catalogue.ts';
-import type { ClientState, Room, SheetMode } from '../shared/types.ts';
+import type { ClientState, Room, Rules, SheetMode } from '../shared/types.ts';
 import { GameError, RoomManager, type RoomStore, type StoredRoom } from './rooms.ts';
 
 type Ack = (res: { ok: boolean; error?: string; [key: string]: unknown }) => void;
@@ -18,6 +18,8 @@ export interface AppOptions {
   store: RoomStore;
   staticDir?: string;
   catalogue?: Catalogue | null;
+  /** Pause after each sale before the next player opens (default 2.5 s). */
+  resultPauseMs?: number;
 }
 
 export interface App {
@@ -27,7 +29,7 @@ export interface App {
   close(): Promise<void>;
 }
 
-export async function createApp({ store, staticDir, catalogue = null }: AppOptions): Promise<App> {
+export async function createApp({ store, staticDir, catalogue = null, resultPauseMs }: AppOptions): Promise<App> {
   const app = express();
   const httpServer = createServer(app);
   const io = new Server(httpServer);
@@ -59,7 +61,7 @@ export async function createApp({ store, staticDir, catalogue = null }: AppOptio
   const manager = new RoomManager((stored: StoredRoom) => {
     broadcast(stored.room);
     store.save(stored).catch((err) => console.error(`Failed to save room ${stored.room.code}:`, err));
-  }, catalogue);
+  }, catalogue, Date.now, resultPauseMs);
   manager.restore(await store.loadAll());
 
   const attach = (socket: Socket, code: string, teamId: string) => {
@@ -93,8 +95,8 @@ export async function createApp({ store, staticDir, catalogue = null }: AppOptio
       return { code: data.code, teamId: data.teamId };
     };
 
-    socket.on('room:create', handle((p: { name: string }) => {
-      const res = manager.create(p?.name);
+    socket.on('room:create', handle((p: { name: string; rules?: Partial<Rules> }) => {
+      const res = manager.create(p?.name, p?.rules);
       attach(socket, res.code, res.teamId);
       return res;
     }));

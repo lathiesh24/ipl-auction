@@ -38,3 +38,23 @@ export const session = {
     localStorage.removeItem(KEY);
   },
 };
+
+const NAME_KEY = 'ipl-auction-name';
+
+export const savedName = {
+  get: (): string => localStorage.getItem(NAME_KEY) ?? '',
+  set: (name: string) => localStorage.setItem(NAME_KEY, name.trim()),
+};
+
+/** The room code from an invite link (?join=CODE), if the page was opened from one. */
+export function inviteCode(): string {
+  return (new URLSearchParams(location.search).get('join') ?? '').toUpperCase().slice(0, 6);
+}
+
+export function inviteLink(code: string): string {
+  return `${location.origin}/?join=${code}`;
+}
+
+export function clearInvite(): void {
+  if (location.search) history.replaceState(null, '', location.pathname);
+}

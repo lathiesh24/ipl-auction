@@ -8,8 +8,44 @@ export const DEFAULT_RULES: Rules = {
   maxOverseasInXI: 4,
   roleMin: { WK: 1, BAT: 3, AR: 1, BOWL: 3 },
   timerSec: 15,
+  setBreakSec: 10,
   poolPerTeam: 15,
 };
+
+/** Ready-made rule sets the host can start from. */
+export const GAME_MODES: { id: string; name: string; blurb: string; rules: Rules }[] = [
+  { id: 'standard', name: 'Standard', blurb: '11-a-side, the full auction', rules: DEFAULT_RULES },
+  {
+    id: 'rapid7',
+    name: 'Rapid 7s',
+    blurb: '7-a-side, smaller squads, quicker bidding',
+    rules: {
+      purse: 6000,
+      maxSquad: 9,
+      xiSize: 7,
+      maxOverseasInXI: 3,
+      roleMin: { WK: 1, BAT: 2, AR: 1, BOWL: 2 },
+      timerSec: 10,
+      setBreakSec: 5,
+      poolPerTeam: 10,
+    },
+  },
+  {
+    id: 'rapid5',
+    name: 'Rapid 5s',
+    blurb: '5-a-side, the fastest game',
+    rules: {
+      purse: 5000,
+      maxSquad: 7,
+      xiSize: 5,
+      maxOverseasInXI: 2,
+      roleMin: { WK: 1, BAT: 1, AR: 1, BOWL: 1 },
+      timerSec: 8,
+      setBreakSec: 5,
+      poolPerTeam: 8,
+    },
+  },
+];
 
 /**
  * Picks the auction pool: teams × perTeam players, keeping the sheet's role mix
@@ -69,9 +105,10 @@ export function formatCr(lakhs: number): string {
 export type BidCheck = { ok: true; amount: number } | { ok: false; reason: string };
 
 /** Only purse, squad cap and leadership are enforced live; everything else is judged at the reveal. */
-export function validateBid(room: Room, teamId: string): BidCheck {
+export function validateBid(room: Room, teamId: string, now: number = Date.now()): BidCheck {
   if (room.phase !== 'auction' || !room.current) return { ok: false, reason: 'No player is up for auction' };
   if (room.current.endsAt === null) return { ok: false, reason: 'Auction is paused' };
+  if (now < room.current.startsAt) return { ok: false, reason: 'Bidding has not opened yet' };
   const team = room.teams.find((t) => t.id === teamId);
   if (!team) return { ok: false, reason: 'Unknown team' };
   if (room.current.leader === teamId) return { ok: false, reason: 'You are already the highest bidder' };
@@ -111,4 +148,15 @@ export function computeResults(room: Room): TeamResult[] {
   return results.sort(
     (a, b) => Number(b.valid) - Number(a.valid) || b.points - a.points || b.purseLeft - a.purseLeft,
   );
+}
+
+/** Why the host can't start the auction yet, or null when it can. */
+export function startProblem(room: Room): string | null {
+  if (room.franchises.length < 2) return 'Pick at least 2 teams for this game';
+  if (room.teams.length < room.franchises.length) {
+    return `Waiting for players: ${room.teams.length} of ${room.franchises.length} teams have joined`;
+  }
+  if (room.teams.some((t) => !t.franchise)) return 'Every player must pick a franchise';
+  if (!room.players.length) return 'Choose a player sheet first';
+  return null;
 }

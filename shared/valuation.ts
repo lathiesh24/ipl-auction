@@ -11,8 +11,10 @@ export const POINTS_CAP = 99;
 const PLAYING_BONUS = 4;
 
 const SET_SIZE = 8;
+/** Keepers (floor) and keepers/all-rounders (cap) per team in a standard pool of 15 per team; smaller pools scale down. */
 const KEEPERS_PER_TEAM = 3;
 const CAP_PER_TEAM = 3;
+const STANDARD_PER_TEAM = 15;
 const CAPPED_ROLES: Role[] = ['WK', 'AR'];
 
 export function modeLabel(mode: SheetMode, catalogue: Pick<Catalogue, 'seasons'>): string {
@@ -179,13 +181,17 @@ export function buildGameSheet(
       left--;
     }
   }
-  // Guarantee 1.5× what the XIs need of each role and 3 keepers per team, so one unsold keeper can't decide
-  // the game, and at least one of each role for every set. Capped by how many the data has.
-  // Keepers and all-rounders are also capped at 3 per team; batters and bowlers take the rest.
+  // Guarantee 1.5× what the XIs need of each role and 3 keepers per team (fewer for smaller pools), so one
+  // unsold keeper can't decide the game, and at least one of each role for every set. Capped by how many the
+  // data has. Keepers and all-rounders are also capped at 3 per team (scaled the same way); batters and
+  // bowlers take the rest.
   const setCount = Math.max(1, Math.ceil(target / SET_SIZE));
+  const scale = perTeam > 0 ? Math.min(1, perTeam / STANDARD_PER_TEAM) : 1;
+  const keepersPerTeam = Math.max(1, Math.round(KEEPERS_PER_TEAM * scale));
+  const capPerTeam = Math.max(1, Math.round(CAP_PER_TEAM * scale));
   ROLES.forEach((role, i) => {
     const inMarquee = marquee.filter((v) => v.entry.role === role).length;
-    const wanted = Math.max(Math.ceil(1.5 * teams * roleMin[role]), setCount, role === 'WK' ? KEEPERS_PER_TEAM * teams : 0);
+    const wanted = Math.max(Math.ceil(1.5 * teams * roleMin[role]), setCount, role === 'WK' ? keepersPerTeam * teams : 0);
     const need = Math.min(byRole[i].length, wanted - inMarquee);
     while (quota[i] < need) {
       const donor = quota.indexOf(Math.max(...quota.filter((_, j) => j !== i)));
@@ -196,7 +202,7 @@ export function buildGameSheet(
   });
   for (const role of CAPPED_ROLES) {
     const i = ROLES.indexOf(role);
-    const max = CAP_PER_TEAM * teams - marquee.filter((v) => v.entry.role === role).length;
+    const max = capPerTeam * teams - marquee.filter((v) => v.entry.role === role).length;
     while (quota[i] > Math.max(0, max)) {
       const takers = ROLES.map((_, j) => j).filter((j) => !CAPPED_ROLES.includes(ROLES[j]) && quota[j] < byRole[j].length);
       if (!takers.length) break;

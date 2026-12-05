@@ -15,6 +15,8 @@ export interface Rules {
   maxOverseasInXI: number;
   roleMin: Record<Role, number>;
   timerSec: number;
+  /** Pause before each new set (and before the unsold round) opens, in seconds. */
+  setBreakSec: number;
   /** Players in the auction per team; 0 uses the whole sheet. */
   poolPerTeam: number;
 }
@@ -45,11 +47,22 @@ export interface Team {
 
 export interface Lot {
   playerId: string;
+  /** This player opens a new set (or the unsold round), so a set break comes before bidding. */
+  newSet: boolean;
+  /** Bidding opens at this time; before it, everyone sees the previous player's result. */
+  startsAt: number;
   bid: number | null;
   leader: string | null;
   endsAt: number | null;
   pausedRemainingMs: number | null;
+  /** Bids on this player so far, newest first (at most BID_FEED_SIZE). */
+  bids: { teamId: string; amount: number }[];
 }
+
+export const BID_FEED_SIZE = 5;
+
+/** How long the SOLD / UNSOLD result shows before the next player opens. */
+export const RESULT_PAUSE_MS = 2500;
 
 export interface Sale {
   playerId: string;

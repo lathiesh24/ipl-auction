@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { parsePlayersCsv } from '../shared/csv.ts';
 import { FRANCHISES, franchiseByCode } from '../shared/franchises.ts';
-import { DEFAULT_RULES, auctionOrder, computeResults, selectPool, shuffle, validateBid, type BidCheck } from '../shared/rules.ts';
+import { DEFAULT_RULES, auctionOrder, computeResults, selectPool, shuffle, startProblem, validateBid, type BidCheck } from '../shared/rules.ts';
 import type { Catalogue } from '../shared/catalogue.ts';
 import { buildGameSheet } from '../shared/valuation.ts';
 import type { Room, Rules, SheetMode, Team } from '../shared/types.ts';
-import { ROLES } from '../shared/types.ts';
+import { BID_FEED_SIZE, RESULT_PAUSE_MS, ROLES } from '../shared/types.ts';
 
 /** Server-side room: the public room plus the secret player tokens (token -> teamId). */
 export interface StoredRoom {
@@ -37,6 +37,35 @@ function cleanName(name: unknown): string {
   return n;
 }
 
+/** Fills in and clamps a rules update; throws when the rules cannot work together. */
+export function checkedRules(input: Partial<Rules> | undefined, base: Rules): Rules {
+  const whole = (v: unknown, min: number, max: number, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+  };
+  const r = base;
+  const i = input ?? {};
+  const next: Rules = {
+    purse: whole(i.purse ?? r.purse, 100, 1000000, r.purse),
+    maxSquad: whole(i.maxSquad ?? r.maxSquad, 1, 50, r.maxSquad),
+    xiSize: whole(i.xiSize ?? r.xiSize, 1, 50, r.xiSize),
+    maxOverseasInXI: whole(i.maxOverseasInXI ?? r.maxOverseasInXI, 0, 50, r.maxOverseasInXI),
+    poolPerTeam: whole(i.poolPerTeam ?? r.poolPerTeam, 0, 100, r.poolPerTeam),
+    timerSec: Math.min(120, Math.max(0.2, Number(i.timerSec ?? r.timerSec) || r.timerSec)),
+    setBreakSec: whole(i.setBreakSec ?? r.setBreakSec, 0, 300, r.setBreakSec),
+    roleMin: Object.fromEntries(
+      ROLES.map((role) => [role, whole(i.roleMin?.[role] ?? r.roleMin[role], 0, 50, r.roleMin[role])]),
+    ) as Rules['roleMin'],
+  };
+  const roleSum = ROLES.reduce((n, role) => n + next.roleMin[role], 0);
+  if (roleSum > next.xiSize) throw new GameError(`Role minimums add up to ${roleSum}, more than the ${next.xiSize} in the XI`);
+  if (next.xiSize > next.maxSquad) throw new GameError(`The XI (${next.xiSize}) is bigger than the squad limit (${next.maxSquad})`);
+  if (next.poolPerTeam > 0 && next.poolPerTeam < next.xiSize) {
+    throw new GameError(`The auction has ${next.poolPerTeam} players per team, fewer than the XI (${next.xiSize})`);
+  }
+  return next;
+}
+
 export class RoomManager {
   private rooms = new Map<string, StoredRoom>();
   private timers = new Map<string, NodeJS.Timeout>();
@@ -45,6 +74,8 @@ export class RoomManager {
     private onChange: (stored: StoredRoom) => void,
     private catalogue: Catalogue | null = null,
     private now: () => number = Date.now,
+    /** Pause after each sale so everyone sees the result before the next player opens. */
+    private resultPauseMs = RESULT_PAUSE_MS,
   ) {}
 
   /** Load rooms after a restart. A running lot restarts with a fresh timer. */
@@ -54,6 +85,7 @@ export class RoomManager {
       for (const t of s.room.teams) t.connected = false;
       const lot = s.room.current;
       if (s.room.phase === 'auction' && lot && lot.endsAt !== null) {
+        lot.startsAt = this.now();
         lot.endsAt = this.now() + s.room.rules.timerSec * 1000;
         this.schedule(s.room);
       }
@@ -64,10 +96,11 @@ export class RoomManager {
     return this.rooms.get(String(code ?? '').trim().toUpperCase());
   }
 
-  create(name: unknown): { code: string; token: string; teamId: string } {
+  create(name: unknown, rules?: Partial<Rules>): { code: string; token: string; teamId: string } {
+    const roomRules = checkedRules(rules, structuredClone(DEFAULT_RULES));
     let code = makeCode();
     while (this.rooms.has(code)) code = makeCode();
-    const host = newTeam(cleanName(name), DEFAULT_RULES.purse);
+    const host = newTeam(cleanName(name), roomRules.purse);
     const token = randomUUID();
     const room: Room = {
       code,
@@ -75,7 +108,7 @@ export class RoomManager {
       phase: 'lobby',
       franchises: [],
       sheet: this.catalogue ? { kind: 'mode', mode: { kind: 'current' } } : { kind: 'csv' },
-      rules: structuredClone(DEFAULT_RULES),
+      rules: roomRules,
       teams: [host],
       players: [],
       queue: [],
@@ -178,21 +211,9 @@ export class RoomManager {
   setRules(code: string, teamId: string, input: Partial<Rules>): void {
     const { stored, room } = this.lobby(code);
     this.requireHost(room, teamId);
-    const whole = (v: unknown, min: number, max: number, fallback: number) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
-    };
-    const r = room.rules;
-    r.purse = whole(input.purse ?? r.purse, 100, 1000000, r.purse);
-    r.maxSquad = whole(input.maxSquad ?? r.maxSquad, 1, 50, r.maxSquad);
-    r.xiSize = whole(input.xiSize ?? r.xiSize, 1, 50, r.xiSize);
-    r.maxOverseasInXI = whole(input.maxOverseasInXI ?? r.maxOverseasInXI, 0, 50, r.maxOverseasInXI);
-    r.poolPerTeam = whole(input.poolPerTeam ?? r.poolPerTeam, 0, 100, r.poolPerTeam);
-    r.timerSec = Math.min(120, Math.max(0.2, Number(input.timerSec ?? r.timerSec) || r.timerSec));
-    for (const role of ROLES) {
-      r.roleMin[role] = whole(input.roleMin?.[role] ?? r.roleMin[role], 0, 50, r.roleMin[role]);
-    }
-    for (const t of room.teams) t.purseLeft = r.purse;
+    const next = checkedRules(input, room.rules);
+    room.rules = next;
+    for (const t of room.teams) t.purseLeft = next.purse;
     this.regenerateSheet(room);
     this.onChange(stored);
   }
@@ -211,12 +232,8 @@ export class RoomManager {
   start(code: string, teamId: string): void {
     const { stored, room } = this.lobby(code);
     this.requireHost(room, teamId);
-    if (room.franchises.length < 2) throw new GameError('Pick at least 2 teams for this game');
-    if (room.teams.length < room.franchises.length) {
-      throw new GameError(`Waiting for players: ${room.teams.length} of ${room.franchises.length} teams have joined`);
-    }
-    if (room.teams.some((t) => !t.franchise)) throw new GameError('Every player must pick a franchise');
-    if (!room.players.length) throw new GameError('Choose a player sheet first');
+    const problem = startProblem(room);
+    if (problem) throw new GameError(problem);
     for (const t of room.teams) t.purseLeft = room.rules.purse;
     room.players = selectPool(room.players, room.teams.length, room.rules.poolPerTeam);
     room.queue = auctionOrder(room.players);
@@ -228,11 +245,12 @@ export class RoomManager {
   bid(code: string, teamId: string): BidCheck {
     const stored = this.mustGet(code);
     const { room } = stored;
-    const check = validateBid(room, teamId);
+    const check = validateBid(room, teamId, this.now());
     if (!check.ok) return check;
     const lot = room.current!;
     lot.bid = check.amount;
     lot.leader = teamId;
+    lot.bids = [{ teamId, amount: check.amount }, ...(lot.bids ?? [])].slice(0, BID_FEED_SIZE);
     lot.endsAt = this.now() + room.rules.timerSec * 1000;
     this.schedule(room);
     this.onChange(stored);
@@ -260,7 +278,7 @@ export class RoomManager {
   skip(code: string, teamId: string): void {
     const { stored, room, lot } = this.running(code, teamId);
     this.markUnsold(room, lot.playerId);
-    this.nextLot(room);
+    this.nextLot(room, this.resultPauseMs);
     this.onChange(stored);
   }
 
@@ -303,7 +321,7 @@ export class RoomManager {
     } else {
       this.markUnsold(room, lot.playerId);
     }
-    this.nextLot(room);
+    this.nextLot(room, this.resultPauseMs);
     this.onChange(stored);
   }
 
@@ -318,8 +336,10 @@ export class RoomManager {
     room.lastResult = { playerId, teamId: null, price: null };
   }
 
-  private nextLot(room: Room): void {
+  private nextLot(room: Room, pauseMs = 0): void {
     this.clearTimer(room.code);
+    const previous = room.current ? room.players.find((p) => p.id === room.current!.playerId) : undefined;
+    const previousRound = room.round;
     room.current = null;
     const everyoneFull = room.teams.every((t) => t.squad.length >= room.rules.maxSquad);
     if (!everyoneFull && !room.queue.length && room.round === 1) {
@@ -336,12 +356,18 @@ export class RoomManager {
       room.phase = 'xi';
       return;
     }
+    const next = room.players.find((p) => p.id === playerId)!;
+    const newSet = Boolean(previous) && (room.round !== previousRound || (room.round === 1 && next.set !== previous!.set));
+    const startsAt = this.now() + Math.max(pauseMs, newSet ? room.rules.setBreakSec * 1000 : 0);
     room.current = {
       playerId,
+      newSet,
+      startsAt,
       bid: null,
       leader: null,
-      endsAt: this.now() + room.rules.timerSec * 1000,
+      endsAt: startsAt + room.rules.timerSec * 1000,
       pausedRemainingMs: null,
+      bids: [],
     };
     this.schedule(room);
   }

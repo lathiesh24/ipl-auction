@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Catalogue } from './catalogue.ts';
-import { DEFAULT_RULES } from './rules.ts';
+import { DEFAULT_RULES, GAME_MODES } from './rules.ts';
 import { POINTS_CAP, buildGameSheet, valuePlayers } from './valuation.ts';
 import { ROLES } from './types.ts';
 
@@ -26,6 +26,18 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
       const keepers = eligible.filter((v) => v.entry.role === 'WK').length;
       expect(sheet.filter((p) => p.role === 'WK').length).toBe(Math.min(keepers, 3 * teams));
       expect(sheet.filter((p) => p.role === 'AR').length).toBeLessThanOrEqual(3 * teams);
+    }
+  });
+
+  test('rapid games get a pool scaled to their size: keepers and all-rounders at 2 per team, every XI role covered', () => {
+    for (const [mode, teams] of [['rapid5', 4], ['rapid7', 4], ['rapid7', 8]] as const) {
+      const rules = GAME_MODES.find((m) => m.id === mode)!.rules;
+      const sheet = buildGameSheet(catalogue, current, teams, rules.poolPerTeam, rules.roleMin);
+      expect(sheet).toHaveLength(teams * rules.poolPerTeam);
+      const count = (role: string) => sheet.filter((p) => p.role === role).length;
+      expect(count('WK')).toBeLessThanOrEqual(2 * teams);
+      expect(count('AR')).toBeLessThanOrEqual(2 * teams);
+      for (const role of ROLES) expect(count(role)).toBeGreaterThanOrEqual(teams * rules.roleMin[role]);
     }
   });
 

@@ -1,18 +1,25 @@
 import { useState } from 'react';
 import { formatCr } from '../../shared/rules.ts';
+import { ROLES } from '../../shared/types.ts';
 import type { GameProps } from '../App.tsx';
+import { PoolDrawer } from '../pool.tsx';
+import { RulesButton, XiPlaces } from '../rules-ui.tsx';
 import { send } from '../socket.ts';
-import { ErrorLine, PlayerTags, TeamBadge, playerById, teamById } from '../ui.tsx';
+import { ErrorLine, RoleTag, TeamCrest, playerById, teamById, useFlashError } from '../ui.tsx';
 
 export function PickXI({ state }: GameProps) {
   const { room, you, isHost } = state;
   const me = teamById(room, you)!;
   const [picked, setPicked] = useState<string[]>(me.xi ?? []);
-  const [error, setError] = useState<string | null>(null);
-  const submittedCount = room.teams.filter((t) => t.xi).length;
+  const [error, setError] = useFlashError();
+  const [sending, setSending] = useState(false);
+  const submitted = room.teams.filter((t) => t.xi).length;
+  const squad = me.squad.map((id) => playerById(room, id)!).sort((a, b) => b.points - a.points);
+  const chosen = squad.filter((p) => picked.includes(p.id));
+  const total = chosen.reduce((n, p) => n + p.points, 0);
+  const changed = !me.xi || [...picked].sort().join() !== [...me.xi].sort().join();
 
   const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-
   const act = async (event: string, payload?: unknown) => {
     setError(null);
     const res = await send(event, payload);
@@ -20,63 +27,92 @@ export function PickXI({ state }: GameProps) {
   };
 
   return (
-    <main className="pick">
-      <header>
-        <h1>Pick your XI</h1>
-        <p className="lede">
-          Choose {room.rules.xiSize} from your squad. Only these players score. The XI must have at most{' '}
-          {room.rules.maxOverseasInXI} overseas players and at least{' '}
-          {Object.entries(room.rules.roleMin)
-            .map(([r, n]) => `${n} ${r}`)
-            .join(', ')}
-          . Nothing is checked until the reveal.
-        </p>
-        <p className="purse-chip">
-          <TeamBadge team={me} size="sm" /> {me.squad.length} players bought · {formatCr(me.purseLeft)} left
-        </p>
+    <main className="page stack">
+      <header className="topbar" style={{ marginBottom: 0 }}>
+        <span className="brand d">Pick your XI</span>
+        <span className="purse-chip">
+          <TeamCrest team={me} size="sm" /> {squad.length} players bought, {formatCr(me.purseLeft)} left
+        </span>
+        <RulesButton rules={room.rules} />
       </header>
 
-      {me.squad.length === 0 ? (
-        <p className="muted">You didn't buy any players.</p>
+      <section>
+        <p className="section-note" style={{ marginTop: 0 }}>
+          Tap {room.rules.xiSize} players. Only they score. Your XI needs at least these, and at most {room.rules.maxOverseasInXI}{' '}
+          overseas (✈). Nothing is checked until the reveal.
+        </p>
+        <XiPlaces rules={room.rules} />
+      </section>
+
+      {squad.length === 0 ? (
+        <p className="section-note">You didn't buy any players.</p>
       ) : (
-        <ul className="pick-list">
-          {me.squad.map((id) => {
-            const p = playerById(room, id)!;
-            const on = picked.includes(id);
+        <div className="pick-cards">
+          {squad.map((p) => {
+            const on = picked.includes(p.id);
             return (
-              <li key={id}>
-                <label className={`pick-row ${on ? 'is-on' : ''}`}>
-                  <input type="checkbox" checked={on} onChange={() => toggle(id)} />
-                  <span className="pick-name">{p.name}</span>
-                  <PlayerTags player={p} />
-                  <span className="num strong">{p.points}</span>
-                </label>
-              </li>
+              <button key={p.id} className="box pick-card" aria-pressed={on} onClick={() => toggle(p.id)}>
+                {on && <span className="sticker in">In XI</span>}
+                <b>{p.name}</b>
+                <span className="pts">{p.points}</span>
+                <small>
+                  <RoleTag role={p.role} />
+                  {p.overseas && '✈ overseas'}
+                </small>
+              </button>
             );
           })}
-        </ul>
+        </div>
       )}
 
-      <footer className="pick-foot">
-        <p>
-          Selected: <strong>{picked.length}</strong>
-          {me.xi && <span className="muted"> · submitted ({me.xi.length}), you can still change it</span>}
-        </p>
-        <button className="btn btn-primary" onClick={() => act('xi:submit', { playerIds: picked })}>
-          {me.xi ? 'Update XI' : 'Submit XI'}
-        </button>
-        <ErrorLine message={error} />
-        {isHost && (
-          <div className="host-bar">
-            <span className="muted">
-              {submittedCount}/{room.teams.length} teams submitted
-            </span>
-            <button className="btn btn-primary" onClick={() => act('host:reveal')}>
-              Reveal results
-            </button>
+      {isHost && (
+        <div className="host-bar">
+          <span>Host</span>
+          <p style={{ margin: 0, fontWeight: 600 }}>
+            {submitted} of {room.teams.length} teams have sent their XI.
+          </p>
+          <button className="btn btn-dark" onClick={() => act('host:reveal')}>
+            Reveal results
+          </button>
+        </div>
+      )}
+
+      <footer className="pick-bar">
+        <span className="pick-count">
+          {picked.length} of {room.rules.xiSize}, {total} pts
+        </span>
+        <div className="counts" aria-label="Picked by role">
+          {ROLES.map((r) => (
+            <div className="count" key={r}>
+              <b>{chosen.filter((p) => p.role === r).length}</b>
+              <span>{r}</span>
+            </div>
+          ))}
+          <div className="count">
+            <b>{chosen.filter((p) => p.overseas).length}</b>
+            <span>✈</span>
           </div>
+        </div>
+        <ErrorLine message={error} />
+        <button
+          className="btn btn-dark btn-big"
+          disabled={sending || (Boolean(me.xi) && !changed)}
+          onClick={async () => {
+            setSending(true);
+            await act('xi:submit', { playerIds: picked });
+            setSending(false);
+          }}
+        >
+          {sending ? 'Sending…' : me.xi ? (changed ? 'Send changes' : 'XI sent ✓') : 'Send XI'}
+        </button>
+        {me.xi && (
+          <span className="muted">
+            {changed ? 'You have changes that are not sent yet.' : 'You can still change it until the host reveals the results.'}
+          </span>
         )}
       </footer>
+
+      <PoolDrawer room={room} />
     </main>
   );
 }

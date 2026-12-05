@@ -6,3 +6,5 @@ playwright-report
 .cache
 design
 .claude
+
+.vercel

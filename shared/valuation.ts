@@ -12,6 +12,8 @@ const PLAYING_BONUS = 4;
 
 const SET_SIZE = 8;
 const KEEPERS_PER_TEAM = 3;
+const CAP_PER_TEAM = 3;
+const CAPPED_ROLES: Role[] = ['WK', 'AR'];
 
 export function modeLabel(mode: SheetMode, catalogue: Pick<Catalogue, 'seasons'>): string {
   if (mode.kind === 'season') return `IPL ${mode.season}`;
@@ -179,6 +181,7 @@ export function buildGameSheet(
   }
   // Guarantee 1.5× what the XIs need of each role and 3 keepers per team, so one unsold keeper can't decide
   // the game, and at least one of each role for every set. Capped by how many the data has.
+  // Keepers and all-rounders are also capped at 3 per team; batters and bowlers take the rest.
   const setCount = Math.max(1, Math.ceil(target / SET_SIZE));
   ROLES.forEach((role, i) => {
     const inMarquee = marquee.filter((v) => v.entry.role === role).length;
@@ -191,6 +194,17 @@ export function buildGameSheet(
       quota[i]++;
     }
   });
+  for (const role of CAPPED_ROLES) {
+    const i = ROLES.indexOf(role);
+    const max = CAP_PER_TEAM * teams - marquee.filter((v) => v.entry.role === role).length;
+    while (quota[i] > Math.max(0, max)) {
+      const takers = ROLES.map((r, j) => j).filter((j) => !CAPPED_ROLES.includes(ROLES[j]) && quota[j] < byRole[j].length);
+      if (!takers.length) break;
+      const j = takers.reduce((a, b) => (quota[a] <= quota[b] ? a : b));
+      quota[i]--;
+      quota[j]++;
+    }
+  }
   byRole.forEach((list, i) => picked.push(...weightedSample(list, quota[i], random)));
 
   const spreadBase = (base: number) =>

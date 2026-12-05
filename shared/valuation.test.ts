@@ -24,6 +24,7 @@ describe('built-in sheets from the Cricsheet catalogue', () => {
       }
       const keepers = eligible.filter((v) => v.entry.role === 'WK').length;
       expect(sheet.filter((p) => p.role === 'WK').length).toBe(Math.min(keepers, 3 * teams));
+      expect(sheet.filter((p) => p.role === 'AR').length).toBeLessThanOrEqual(3 * teams);
     }
   });
 

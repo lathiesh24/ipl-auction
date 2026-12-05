@@ -47,7 +47,9 @@ export function App() {
   }, []);
 
   const phase = state?.room.phase;
-  useEffect(() => window.scrollTo(0, 0), [phase]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [phase]);
 
   const leave = () => {
     session.clear();

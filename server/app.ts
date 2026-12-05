@@ -1,7 +1,6 @@
 import express from 'express';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import type { Catalogue } from '../shared/catalogue.ts';
 import type { ClientState, Room, Rules, SheetMode } from '../shared/types.ts';
@@ -18,6 +17,8 @@ export interface AppOptions {
   store: RoomStore;
   staticDir?: string;
   catalogue?: Catalogue | null;
+  /** Origins other than the server's own that may open a socket (a client hosted elsewhere). */
+  clientOrigins?: string[];
   /** Pause after each sale before the next player opens (default 2.5 s). */
   resultPauseMs?: number;
 }
@@ -29,14 +30,25 @@ export interface App {
   close(): Promise<void>;
 }
 
-export async function createApp({ store, staticDir, catalogue = null, resultPauseMs }: AppOptions): Promise<App> {
+export async function createApp({ store, staticDir, catalogue = null, clientOrigins = [], resultPauseMs }: AppOptions): Promise<App> {
   const app = express();
   const httpServer = createServer(app);
-  const io = new Server(httpServer);
+  const io = new Server(httpServer, {
+    cors: clientOrigins.length ? { origin: clientOrigins } : undefined,
+    // Browsers do not apply CORS to WebSocket handshakes, so the Origin header is checked here.
+    allowRequest: (req, callback) => {
+      const { origin, host } = req.headers;
+      callback(null, !origin || clientOrigins.includes(origin) || hostOf(origin) === host);
+    },
+  });
+
+  app.get('/healthz', (_req, res) => {
+    res.json({ ok: true });
+  });
 
   if (staticDir && existsSync(staticDir)) {
     app.use(express.static(staticDir));
-    app.get('/{*path}', (_req, res) => res.sendFile(path.join(staticDir, 'index.html')));
+    app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: staticDir }));
   }
 
   const broadcast = (room: Room) => {
@@ -175,6 +187,14 @@ export async function createApp({ store, staticDir, catalogue = null, resultPaus
       await io.close();
     },
   };
+}
+
+function hostOf(origin: string): string | null {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
 }
 
 /**

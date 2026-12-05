@@ -1,6 +1,10 @@
 import { io } from 'socket.io-client';
 
-export const socket = io({ transports: ['websocket'] });
+/** Set at build time when the client is hosted apart from the server; otherwise the page's own origin is used. */
+const serverUrl: string | undefined = import.meta.env.VITE_SERVER_URL;
+const options = { transports: ['websocket'] };
+
+export const socket = serverUrl ? io(serverUrl, options) : io(options);
 
 export interface AckResponse {
   ok: boolean;

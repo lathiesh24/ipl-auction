@@ -69,15 +69,26 @@ npm run simulate -- --auto --teams 4  # bots-only game, result printed
 
 To try it as a group on one Wi-Fi, run `npm run build && npm start` and open `http://<your-computer's-ip>:3001` on each phone.
 
-## Deploy (Render + Upstash)
+## Deploy
 
-The server keeps every room in memory and runs the timers, so it needs an always-on Node host, not a serverless one.
+The server keeps every room in memory and runs the timers, so it needs an always-on Node host, not a serverless one. It runs on Render and also serves the built app, so the Render URL alone is the whole game. Vercel can host a second copy of the app that talks to the Render server; it cannot host the server.
 
-1. **Upstash Redis** (saves rooms so a server restart doesn't lose the game): create a free database at upstash.com and copy the REST URL and token.
-2. **Render**: create a new *Web Service* from this repo.
-   - Build command: `npm install && npm run build`
-   - Start command: `npm start`
-   - Environment variables: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
-3. Free Render services sleep after 15 minutes without traffic and take about a minute to wake. Open the link a minute before you play.
+### 1. Server on Render (`render.yaml`)
 
-Without the Upstash variables the app still works, but rooms are lost if the server restarts.
+1. Push the repo to GitHub.
+2. In the Render dashboard: **New > Blueprint**, connect the repo, and apply. `render.yaml` sets the free plan, Node 22.12, the build (`npm ci --include=dev && npm run build`), the start command (`npm start`) and the health check (`/healthz`).
+3. Render asks for three values. All may be left empty for a first deploy:
+   - `CLIENT_ORIGINS`: the Vercel URL from step 2 below, e.g. `https://your-app.vercel.app` (comma-separated if there are several, no trailing slash). Sockets from any other site are refused; the Render URL itself always works.
+   - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: from a free database at upstash.com. Without them rooms are lost whenever the server restarts.
+4. Open `https://<service>.onrender.com` and play.
+
+Free Render services sleep after 15 minutes without traffic and take about a minute to wake. Open the link a minute before you play.
+
+### 2. App on Vercel (`vercel.json`, optional)
+
+1. Import the repo in Vercel, or run `vercel link` in the project folder.
+2. Set the server URL for the build: `vercel env add VITE_SERVER_URL production`, value `https://<service>.onrender.com`.
+3. Deploy: `vercel --prod`.
+4. Put the Vercel URL in `CLIENT_ORIGINS` on Render (Environment tab) and save; Render redeploys.
+
+`VITE_SERVER_URL` is read when the app is built, so redeploy on Vercel after changing it. Vercel preview deployments have their own URLs and are refused by the server unless they are added to `CLIENT_ORIGINS`.

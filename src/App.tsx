@@ -6,6 +6,7 @@ import { Lobby } from './screens/Lobby.tsx';
 import { Auction } from './screens/Auction.tsx';
 import { PickXI } from './screens/PickXI.tsx';
 import { Results } from './screens/Results.tsx';
+import { FeedbackButton } from './ui.tsx';
 
 export interface GameProps {
   state: ClientState;
@@ -46,6 +47,14 @@ export function App() {
     };
   }, []);
 
+  // Brief drops reconnect on their own; only say so when it lasts.
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (connected) return setOffline(false);
+    const t = setTimeout(() => setOffline(true), 2000);
+    return () => clearTimeout(t);
+  }, [connected]);
+
   const phase = state?.room.phase;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -66,11 +75,12 @@ export function App() {
 
   return (
     <>
-      {!connected && <div className="offline">Connection lost. Reconnecting…</div>}
+      {offline && <div className="offline">Connection lost. Reconnecting…</div>}
       {screen}
       <footer className="credit">
         Player data from <a href="https://cricsheet.org" target="_blank" rel="noreferrer">Cricsheet</a> (Open Data Commons
-        Attribution License). Points are calculated by this app.
+        Attribution License). Points are calculated by this app.{' '}
+        <FeedbackButton screen={phase ?? 'home'} send={(text) => send('feedback', { text, screen: phase ?? 'home' })} />
       </footer>
     </>
   );

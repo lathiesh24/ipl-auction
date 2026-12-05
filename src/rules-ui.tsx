@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DEFAULT_RULES, formatCr } from '../shared/rules.ts';
+import { DEFAULT_RULES, formatCr, sameRules } from '../shared/rules.ts';
 import type { Role, Rules } from '../shared/types.ts';
 import { ROLES } from '../shared/types.ts';
 import { useKey } from './ui.tsx';
@@ -48,62 +48,64 @@ export function XiPlaces({ rules, showHeader }: { rules: Rules; showHeader?: boo
 const STEP_TITLES = ['Buy', 'Pick your XI', 'Win'];
 const STEP_COUNT = STEP_TITLES.length;
 
-/** "How this game works" for every player, with the host's changes highlighted. */
-export function RulesCard({ rules, onClose }: { rules: Rules; onClose?: () => void }) {
-  const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+/**
+ * "How this game works" for every player: three short pages, the fine print behind "Full rules",
+ * and the host's changes highlighted. `finish` replaces the last page's button (e.g. Create / Join).
+ */
+export function RulesCard({ rules, onClose, finish }: { rules: Rules; onClose?: () => void; finish?: React.ReactNode }) {
   const n = (isChanged: boolean, text: string) => <span className={`num ${isChanged ? 'changed' : ''}`}>{text}</span>;
-  const anyChanged = changed(rules, DEFAULT_RULES);
+  const d = DEFAULT_RULES;
+  const rolesChanged = ROLES.some((r) => rules.roleMin[r] !== d.roleMin[r]);
   const [page, setPage] = useState(0);
   const last = STEP_COUNT - 1;
 
   const steps = [
     <li key="buy">
       <h3>Buy</h3>
-      <p>
-        Every team gets {n(rules.purse !== DEFAULT_RULES.purse, formatCr(rules.purse))} to spend and can buy up to{' '}
-        {n(rules.maxSquad !== DEFAULT_RULES.maxSquad, `${rules.maxSquad} players`)}.
-      </p>
-      <ul>
-        <li>Players come up one at a time in sets. Nobody knows who is next.</li>
-        <li>Each bid adds ₹20 L (under ₹2 Cr), ₹25 L (under ₹5 Cr) or ₹50 L (above).</li>
+      <ul className="key-points">
         <li>
-          The clock is {n(rules.timerSec !== DEFAULT_RULES.timerSec, `${rules.timerSec} s`)} and starts over on every bid. When it
-          runs out, the highest bidder buys the player.
+          Every team gets {n(rules.purse !== d.purse, formatCr(rules.purse))} and can buy up to{' '}
+          {n(rules.maxSquad !== d.maxSquad, `${rules.maxSquad} players`)}.
         </li>
-        {rules.setBreakSec > 0 && (
-              <li>
-                Between sets there's a {n(rules.setBreakSec !== DEFAULT_RULES.setBreakSec, `${rules.setBreakSec} s`)} break to
-                check your squad and plan.
-              </li>
-            )}
-            <li>Players nobody buys come back once at the end.</li>
+        <li>Players come up one at a time. Nobody knows who is next.</li>
+        <li>
+          The {n(rules.timerSec !== d.timerSec, `${rules.timerSec} s`)} clock starts over on every bid. When it runs out, the
+          highest bidder buys the player.
+        </li>
       </ul>
+      <details className="fine-print">
+        <summary>Full rules</summary>
+        <ul>
+          <li>Each bid adds ₹20 L (under ₹2 Cr), ₹25 L (under ₹5 Cr) or ₹50 L (above). That's faster than the real auction.</li>
+          {rules.setBreakSec > 0 && (
+            <li>
+              Between sets there's a {n(rules.setBreakSec !== d.setBreakSec, `${rules.setBreakSec} s`)} break to check your squad
+              and plan.
+            </li>
+          )}
+          <li>Players nobody buys come back once at the end, in the accelerated round.</li>
+        </ul>
+      </details>
     </li>,
     <li key="xi">
       <h3>Pick your XI</h3>
-      <p>
-        After the auction, choose {n(rules.xiSize !== DEFAULT_RULES.xiSize, `${rules.xiSize} players`)} from your squad. Only they
-        score.
-      </p>
-      <ul>
+      <ul className="key-points">
         <li>
-          At most {n(rules.maxOverseasInXI !== DEFAULT_RULES.maxOverseasInXI, `${rules.maxOverseasInXI} overseas`)} players (✈) in
-          the XI. Your squad can have more.
+          After the auction, choose {n(rules.xiSize !== d.xiSize, `${rules.xiSize} players`)} from your squad. Only they score.
         </li>
         <li>
-          The XI must include at least{' '}
-          {n(changed(rules.roleMin, DEFAULT_RULES.roleMin), ROLES.map((r) => `${rules.roleMin[r]} ${r}`).join(', '))}:
+          At most {n(rules.maxOverseasInXI !== d.maxOverseasInXI, `${rules.maxOverseasInXI} overseas`)} (✈) in the XI.
         </li>
+        <li>At least {n(rolesChanged, ROLES.map((r) => `${rules.roleMin[r]} ${r}`).join(', '))}:</li>
       </ul>
       <XiPlaces rules={rules} />
     </li>,
     <li key="win">
       <h3>Win</h3>
-      <p>Every player's points are in the player pool for everyone to see.</p>
-      <ul>
-        <li>The XI with the most points wins.</li>
+      <ul className="key-points">
+        <li>The XI with the most points wins. Everyone can see every player's points.</li>
         <li>Tie: the team with more money left wins.</li>
-        <li>An XI that breaks a rule can't win. Nobody checks it for you before the reveal.</li>
+        <li>An XI that breaks a rule can't win, and nobody checks it for you before the reveal.</li>
       </ul>
     </li>,
   ];
@@ -112,13 +114,13 @@ export function RulesCard({ rules, onClose }: { rules: Rules; onClose?: () => vo
     <section className="box how" aria-label="How this game works">
       <div className="how-head">
         <h2>How this game works</h2>
-        {anyChanged && <span className="changed-note">Host changed the highlighted rules</span>}
         {onClose && (
-          <button className="icon-btn" onClick={onClose} aria-label="Close rules">
+          <button className="icon-btn" onClick={onClose} aria-label="Close rules" autoFocus>
             ✕
           </button>
         )}
       </div>
+      {!sameRules(rules, d) && <p className="changed-note">The highlighted rules differ from the standard game.</p>}
       <ol className="steps" style={{ counterReset: `step ${page}` }} aria-live="polite">
         {steps[page]}
       </ol>
@@ -133,6 +135,8 @@ export function RulesCard({ rules, onClose }: { rules: Rules; onClose?: () => vo
           <button className="btn btn-dark" onClick={() => setPage(page + 1)}>
             Next: {STEP_TITLES[page + 1]}
           </button>
+        ) : finish ? (
+          finish
         ) : onClose ? (
           <button className="btn btn-dark" onClick={onClose}>
             Got it
@@ -148,23 +152,27 @@ export function RulesCard({ rules, onClose }: { rules: Rules; onClose?: () => vo
 }
 
 /** A button that opens the rules card in a popup; Esc or a click outside closes it. */
-export function RulesButton({ rules, label = 'Rules' }: { rules: Rules; label?: string }) {
+export function RulesButton({
+  rules,
+  label = 'Rules',
+  finish,
+}: {
+  rules: Rules;
+  label?: string;
+  /** Buttons for the last page; called with a function that closes the popup. */
+  finish?: (close: () => void) => React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
-  useKey('Escape', () => setOpen(false), open);
+  const close = () => setOpen(false);
+  useKey('Escape', close, open);
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)}>
         {label}
       </button>
       {open && (
-        <div
-          className="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          onClick={(e) => e.target === e.currentTarget && setOpen(false)}
-        >
-          <RulesCard rules={rules} onClose={() => setOpen(false)} />
+        <div className="modal" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.target === e.currentTarget && close()}>
+          <RulesCard rules={rules} onClose={close} finish={finish?.(close)} />
         </div>
       )}
     </>
@@ -311,12 +319,12 @@ export function rulesSummary(r: Rules): string {
   return `${formatCr(r.purse)} per team, squads of up to ${r.maxSquad}, an XI of ${r.xiSize} with at most ${r.maxOverseasInXI} overseas, a ${r.timerSec} s bid clock, and ${r.setBreakSec ? `a ${r.setBreakSec} s break between sets` : 'no break between sets'}.`;
 }
 
-/** The host's rule editor: one tab per topic, a dot on tabs that differ from the standard rules. */
-export function RulesEditor({ rules, onChange }: { rules: Rules; onChange: (r: Rules) => void }) {
+/** The host's rule editor: one tab per topic. Values that differ from `base` (the chosen mode) are highlighted. */
+export function RulesEditor({ rules, base, onChange }: { rules: Rules; base: Rules; onChange: (r: Rules) => void }) {
   const [tab, setTab] = useState<TabId>('money');
   const current = TABS.find((t) => t.id === tab)!;
   const problem = rulesProblem(rules);
-  const isChanged = (c: Control) => c.get(rules) !== c.get(DEFAULT_RULES);
+  const isChanged = (c: Control) => c.get(rules) !== c.get(base);
 
   return (
     <div className="editor">
@@ -333,11 +341,7 @@ export function RulesEditor({ rules, onChange }: { rules: Rules; onChange: (r: R
             onClick={() => setTab(t.id)}
           >
             {t.title}
-            {t.id === 'xi' && problem ? (
-              <span className="tab-flag bad" aria-label="needs fixing" />
-            ) : (
-              t.controls.some(isChanged) && <span className="tab-flag" aria-label="changed" />
-            )}
+            {t.id === 'xi' && problem && <span className="tab-flag bad" aria-label="needs fixing" />}
           </button>
         ))}
       </div>
@@ -375,10 +379,7 @@ function RuleControl({
     <div className={`control is-${c.kind}`}>
       <div className="control-text">
         <label htmlFor={id}>{c.label}</label>
-        <small>
-          {c.hint}
-          {changed && <span className="standard"> Standard: {c.show(c.get(DEFAULT_RULES))}</span>}
-        </small>
+        <small>{c.hint}</small>
       </div>
       {c.kind === 'stepper' ? (
         <div className="stepper">

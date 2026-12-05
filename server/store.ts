@@ -1,8 +1,9 @@
 import { Redis } from '@upstash/redis';
-import type { RoomStore, StoredRoom } from './rooms.ts';
+import type { Feedback, RoomStore, StoredRoom } from './rooms.ts';
 
 const TTL_SECONDS = 24 * 60 * 60;
 const PREFIX = 'room:';
+const FEEDBACK_KEY = 'feedback';
 
 export class MemoryStore implements RoomStore {
   private data = new Map<string, string>();
@@ -13,6 +14,12 @@ export class MemoryStore implements RoomStore {
 
   async loadAll(): Promise<StoredRoom[]> {
     return [...this.data.values()].map((s) => JSON.parse(s) as StoredRoom);
+  }
+
+  readonly feedback: Feedback[] = [];
+
+  async addFeedback(feedback: Feedback): Promise<void> {
+    this.feedback.push(feedback);
   }
 }
 
@@ -34,6 +41,10 @@ export class UpstashStore implements RoomStore {
     if (!keys.length) return [];
     const rooms = await this.redis.mget<StoredRoom[]>(...keys);
     return rooms.filter((r): r is StoredRoom => r !== null);
+  }
+
+  async addFeedback(feedback: Feedback): Promise<void> {
+    await this.redis.rpush(FEEDBACK_KEY, feedback);
   }
 }
 

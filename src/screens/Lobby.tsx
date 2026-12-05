@@ -5,7 +5,7 @@ import { PoolDrawer } from '../pool.tsx';
 import { RulesCard } from '../rules-ui.tsx';
 import { startProblem } from '../../shared/rules.ts';
 import { inviteLink, send } from '../socket.ts';
-import { ConfirmButton, CopyButton, Crest, ErrorLine, Logo, colorVars, useFlashError } from '../ui.tsx';
+import { ConfirmButton, CopyButton, Crest, ErrorLine, Logo, ShareButton, colorVars, useFlashError } from '../ui.tsx';
 
 type Run = (event: string, payload?: unknown) => Promise<{ ok: boolean; [k: string]: unknown }>;
 
@@ -36,12 +36,12 @@ export function Lobby({ state, onLeave }: { state: ClientState; clockOffset: num
 
       <section className="box code-card">
         <div>
-          <p>Send friends the invite link, or the code</p>
+          <p>Room code</p>
           <div className="room-code d">{room.code}</div>
         </div>
         <div className="code-actions">
-          <CopyButton text={inviteLink(room.code)} label="Copy invite link" />
-          <CopyButton text={room.code} label="Copy code" />
+          <ShareButton text={`Join my IPL auction${me.franchise ? `, I'm ${me.franchise}` : ''}. Room ${room.code}:`} url={inviteLink(room.code)} />
+          <CopyButton text={inviteLink(room.code)} label="Copy link" />
         </div>
       </section>
 
@@ -76,7 +76,7 @@ export function Lobby({ state, onLeave }: { state: ClientState; clockOffset: num
       <section>
         <h2 className="section-title">Pick your franchise</h2>
         {room.franchises.length === 0 ? (
-          <p className="section-note">The host is choosing the teams.</p>
+          <p className="section-note">{isHost ? 'Pick the teams above first.' : 'The host is choosing the teams.'}</p>
         ) : (
           <div className="claim-grid">
             {FRANCHISES.filter((f) => room.franchises.includes(f.code)).map((f) => {
@@ -204,7 +204,7 @@ function SheetSection({ state, run }: { state: ClientState; run: Run }) {
 
         <p className="pool-note">
           {drawn
-            ? `${room.players.length} players are in the pool. Open the Player pool tab on the right to see everyone's points.`
+            ? `${room.players.length} players are in the pool. Tap Player pool to see everyone's points.`
             : room.sheet.kind === 'mode'
               ? 'The players are drawn once at least 2 teams are picked.'
               : 'Waiting for the host to upload a sheet.'}

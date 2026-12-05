@@ -156,6 +156,16 @@ describe('live auction over sockets', () => {
     expect(await guest.emit('bid')).toMatchObject({ ok: true });
   });
 
+  test('feedback is saved, and empty feedback is refused', async () => {
+    const store = new MemoryStore();
+    app = await createApp({ store });
+    const port = await app.listen(0);
+    const player = await client(port);
+    expect((await player.emit('feedback', { text: '   ', screen: 'home' })).error).toBe('Write something first');
+    expect(await player.emit('feedback', { text: ' Great game ', screen: 'auction' })).toMatchObject({ ok: true });
+    expect(store.feedback).toMatchObject([{ text: 'Great game', screen: 'auction' }]);
+  });
+
   test('the host sets the rules when creating the room', async () => {
     app = await createApp({ store: new MemoryStore() });
     const port = await app.listen(0);
@@ -164,6 +174,9 @@ describe('live auction over sockets', () => {
     expect(bad.error).toBe('Role minimums add up to 13, more than the 11 in the XI');
     const small = await host.emit('room:create', { name: 'Host', rules: { xiSize: 8, maxSquad: 8, poolPerTeam: 8, roleMin: { WK: 1, BAT: 2, AR: 1, BOWL: 2 } } });
     expect(small.ok).toBe(true);
+    const peek = await host.emit('room:preview', { code: small.code });
+    expect(peek.preview).toEqual({ hostName: 'Host', mode: 'Custom rules', seats: 0, taken: 1, phase: 'lobby' });
+    expect((await host.emit('room:preview', { code: 'NOPE00' })).error).toBe('Room not found');
     const thin = await host.emit('room:create', { name: 'Host', rules: { maxSquad: 15, poolPerTeam: 9 } });
     expect(thin.error).toBe('The auction has 9 players per team, fewer than the XI (11)');
     const ok = await host.emit('room:create', { name: 'Host', rules: { purse: 12000, timerSec: 10 } });

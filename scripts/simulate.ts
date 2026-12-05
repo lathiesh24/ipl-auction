@@ -23,7 +23,7 @@ const opt = (name: string) => {
 };
 const URL = opt('url') ?? 'http://localhost:3001';
 const AUTO = args.includes('--auto');
-const BOT_NAMES = ['Bot Dhoni', 'Bot Rohit', 'Bot Gambhir', 'Bot Warne', 'Bot Ganguly', 'Bot Kumble', 'Bot Sehwag', 'Bot Yuvi', 'Bot Zaheer', 'Bot Dravid'];
+const BOT_NAMES = ['Bot Ace', 'Bot Blaze', 'Bot Cobra', 'Bot Dynamo', 'Bot Eagle', 'Bot Falcon', 'Bot Glider', 'Bot Hawk', 'Bot Jet', 'Bot Kite'];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

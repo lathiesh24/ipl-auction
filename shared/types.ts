@@ -30,6 +30,8 @@ export interface Player {
   points: number;
   /** Auction set from the sheet, e.g. "Marquee"; empty when the sheet has no sets. */
   set: string;
+  /** One line of cricket context for the player card, e.g. "IPL 2025: 14 matches, 559 runs". */
+  note?: string;
   status: 'pending' | 'sold' | 'unsold';
   soldTo: string | null;
   soldFor: number | null;
@@ -112,3 +114,15 @@ export interface ClientState {
   /** IPL seasons available for built-in sheets; empty when the server has no catalogue. */
   seasons: number[];
 }
+
+/** What someone holding an invite link may know about a room before joining. */
+export interface RoomPreview {
+  hostName: string;
+  /** Name of the ready-made mode the rules match, or "Custom rules". */
+  mode: string;
+  seats: number;
+  taken: number;
+  phase: Room['phase'];
+}
+
+export const FEEDBACK_MAX_LENGTH = 1000;

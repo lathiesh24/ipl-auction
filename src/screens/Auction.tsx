@@ -69,7 +69,10 @@ export function Auction({ state, clockOffset }: GameProps) {
           <b>{player.points}</b>
           <span>points</span>
         </div>
-        <span className="lot-meta">Base price {formatCr(player.basePrice)}</span>
+        <span className="lot-meta">
+          Base price {formatCr(player.basePrice)}
+          {player.note && <span className="lot-note">{player.note}</span>}
+        </span>
       </article>
 
       <div className="box bidding">
@@ -124,7 +127,7 @@ export function Auction({ state, clockOffset }: GameProps) {
 }
 
 function SetProgress({ room, player, queueLeft }: { room: Room; player: Player; queueLeft: number }) {
-  if (room.round === 2) return <span className="sets">Unsold round, {queueLeft} to go</span>;
+  if (room.round === 2) return <span className="sets">Accelerated round, {queueLeft} to go</span>;
   const m = /^Set (\d+) of (\d+)$/.exec(player.set);
   if (!m) return <span className="sets">{player.set || 'Auction'}, {queueLeft} to go</span>;
   const [at, of] = [Number(m[1]), Number(m[2])];
@@ -161,7 +164,7 @@ function Clock({
   const preOpen = now < lot.startsAt;
   if (preOpen && lot.newSet && !paused && breakMs > 0) {
     const left = lot.startsAt - now;
-    const what = round === 2 ? 'Unsold round' : player.set;
+    const what = round === 2 ? 'Accelerated round' : player.set;
     return (
       <div className="clock" role="timer">
         <div className="clock-top">
@@ -412,7 +415,7 @@ function SoldBurst({ room, lot, now }: { room: Room; lot: Lot; now: number }) {
                   <TeamCrest team={buyer} size="sm" /> {p.name} to {buyer.ownerName} for {formatCr(result.price!)}
                 </>
               ) : (
-                room.round === 1 ? `${p.name} comes back in the unsold round` : `Nobody bought ${p.name}`
+                room.round === 1 ? `${p.name} comes back in the accelerated round` : `Nobody bought ${p.name}`
               )}
             </span>
           </div>

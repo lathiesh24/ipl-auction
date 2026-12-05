@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import type { Catalogue } from '../shared/catalogue.ts';
 import type { ClientState, Room, Rules, SheetMode } from '../shared/types.ts';
+import { FEEDBACK_MAX_LENGTH } from '../shared/types.ts';
 import { GameError, RoomManager, type RoomStore, type StoredRoom } from './rooms.ts';
 
 type Ack = (res: { ok: boolean; error?: string; [key: string]: unknown }) => void;
@@ -12,7 +13,10 @@ type Ack = (res: { ok: boolean; error?: string; [key: string]: unknown }) => voi
 interface SocketData {
   code?: string;
   teamId?: string;
+  feedbackCount?: number;
 }
+
+const FEEDBACK_PER_CONNECTION = 5;
 
 export interface AppOptions {
   store: RoomStore;
@@ -104,6 +108,16 @@ export async function createApp({ store, staticDir, catalogue = null, resultPaus
       const res = manager.join(p?.code, p?.name);
       attach(socket, res.code, res.teamId);
       return res;
+    }));
+    socket.on('room:preview', handle((p: { code: string }) => ({ preview: manager.preview(p?.code) })));
+    socket.on('feedback', handle((p: { text: string; screen: string }) => {
+      const text = String(p?.text ?? '').trim().slice(0, FEEDBACK_MAX_LENGTH);
+      if (!text) throw new GameError('Write something first');
+      data.feedbackCount = (data.feedbackCount ?? 0) + 1;
+      if (data.feedbackCount > FEEDBACK_PER_CONNECTION) throw new GameError('Thanks, that is enough feedback for now');
+      const feedback = { at: new Date().toISOString(), text, screen: String(p?.screen ?? '').slice(0, 20) };
+      console.log(`Feedback: ${JSON.stringify(feedback)}`);
+      store.addFeedback(feedback).catch((err) => console.error('Failed to save feedback:', err));
     }));
     socket.on('room:resume', handle((p: { code: string; token: string }) => {
       const teamId = manager.resume(p?.code, p?.token);

@@ -2107,3 +2107,253 @@ input[type='range']::-moz-range-thumb {
   margin: 0;
   font-size: 0.9rem;
 }
+
+/* ---------- Review fixes: sizes, tap targets, phone layout ---------- */
+
+:focus-visible {
+  outline-color: var(--ink);
+}
+
+.btn-wide {
+  width: 100%;
+}
+
+.icon-btn,
+.step-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.tab {
+  min-height: 44px;
+}
+
+input[type='range'] {
+  height: 44px;
+}
+
+.mode small,
+.control-text small,
+.pts-badge span,
+.count span {
+  font-size: 0.875rem;
+}
+
+.role-tag {
+  padding: 2px 7px;
+  font: 800 0.8rem var(--body);
+  letter-spacing: 0.02em;
+}
+
+/* Codes must be unambiguous: no display font. */
+.code-card .room-code,
+.code-input {
+  font: 800 1.5rem var(--body) !important;
+  letter-spacing: 0.2em;
+}
+
+.code-card .room-code {
+  font-size: clamp(2.2rem, 9vw, 3.4rem) !important;
+  line-height: 1;
+}
+
+.offline {
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+
+.how-head {
+  flex-wrap: nowrap;
+}
+
+.how-head h2 {
+  font-size: 1.7rem;
+}
+
+.changed-note {
+  margin: 0 0 12px;
+  display: inline-block;
+}
+
+.steps {
+  display: block;
+  min-height: 300px;
+}
+
+.key-points {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.steps .key-points {
+  margin-top: 0;
+}
+
+.fine-print {
+  margin-top: 12px;
+}
+
+.fine-print summary,
+.mode-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.mode-details p {
+  margin: 0 0 4px;
+}
+
+.feedback {
+  width: 100%;
+  max-width: 480px;
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+}
+
+.feedback textarea {
+  padding: 10px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+.credit .link-btn {
+  font-size: inherit;
+}
+
+.lot-note {
+  display: block;
+  color: var(--text);
+}
+
+.crest-strip {
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.create-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 14px;
+  background: var(--bg);
+  border-top: 3px solid var(--ink);
+}
+
+.create-foot .error,
+.create-foot small {
+  margin: 0;
+}
+
+.join-card .btn-wide,
+.create-foot .btn-wide {
+  margin-left: 0;
+}
+
+/* Pick XI: one slim bar */
+.pick-bar {
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.pick-status {
+  min-width: 0;
+  margin-right: auto;
+  display: grid;
+}
+
+.pick-count {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.pick-roles {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.pick-bar .btn-big {
+  margin-left: 0;
+  flex: none;
+  padding: 10px 16px 8px;
+  font-size: 1.35rem;
+}
+
+@media (max-width: 700px) {
+  /* Keep content clear of the Player pool tab on the right edge. */
+  .page {
+    padding-right: 44px;
+  }
+
+  .pool-tab {
+    padding: 12px 6px;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .wordmark {
+    font-size: 3.2rem;
+    line-height: 1;
+    text-shadow: 3px 3px 0 var(--mine);
+  }
+
+  .wordmark br {
+    display: none;
+  }
+
+  .hero {
+    padding: 8px 0 32px;
+    gap: 18px;
+  }
+
+  .hero .wordmark {
+    margin-bottom: 8px;
+  }
+
+  .hero .lede {
+    margin-bottom: 0;
+  }
+
+  .choice {
+    padding: 16px 18px;
+  }
+
+  .choice-title {
+    font-size: 2rem;
+  }
+
+  .create-title,
+  .join-card h1 {
+    font-size: 2rem;
+  }
+
+  .control-text small {
+    display: none;
+  }
+
+  .slots {
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  }
+
+  .how {
+    padding: 16px;
+  }
+
+  .modal {
+    padding: 10px;
+  }
+}

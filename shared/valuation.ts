@@ -150,6 +150,25 @@ function basePriceFor(rank: number, size: number): number {
   return q < 0.1 ? 200 : q < 0.3 ? 150 : q < 0.55 ? 100 : q < 0.8 ? 75 : 50;
 }
 
+/** The player's most recent IPL season in the sheet's window, plus "Uncapped" for players with no internationals. */
+function playerNote(entry: CatalogueEntry, mode: SheetMode): string {
+  const seasons = Object.keys(entry.seasons)
+    .map(Number)
+    .filter((y) => mode.kind !== 'season' || y === mode.season)
+    .sort((a, b) => b - a);
+  const year = seasons[0];
+  const parts: string[] = [];
+  if (year !== undefined) {
+    const line = entry.seasons[String(year)];
+    const stats = [`${line.m} ${line.m === 1 ? 'match' : 'matches'}`];
+    if (entry.role !== 'BOWL' || line.runs >= 100) stats.push(`${line.runs} runs`);
+    if (entry.role === 'BOWL' || entry.role === 'AR' || line.wkts >= 5) stats.push(`${line.wkts} ${line.wkts === 1 ? 'wicket' : 'wickets'}`);
+    parts.push(`IPL ${year}: ${stats.join(', ')}`);
+  }
+  if (entry.intlMatches === 0) parts.push('Uncapped');
+  return parts.join(' · ');
+}
+
 /**
  * Builds one game's sheet: teams × perTeam players (marquee stars always in, the rest drawn at random
  * keeping the role mix), points rolled with this game's form and capped below 100, grouped into sets.
@@ -240,6 +259,7 @@ export function buildGameSheet(
       basePrice: basePriceFor(ranked.indexOf(r), ranked.length),
       points: r.points,
       set: `Set ${s + 1} of ${setCount}`,
+      note: playerNote(r.v.entry, mode),
       status: 'pending' as const,
       soldTo: null,
       soldFor: null,

@@ -14,11 +14,11 @@ export const DEFAULT_RULES: Rules = {
 
 /** Ready-made rule sets the host can start from. */
 export const GAME_MODES: { id: string; name: string; blurb: string; rules: Rules }[] = [
-  { id: 'standard', name: 'Standard', blurb: '11-a-side, the full auction', rules: DEFAULT_RULES },
+  { id: 'standard', name: 'Standard', blurb: 'Full XI, the whole auction', rules: DEFAULT_RULES },
   {
     id: 'rapid7',
-    name: 'Rapid 7s',
-    blurb: '7-a-side, smaller squads, quicker bidding',
+    name: '7-a-side',
+    blurb: 'Smaller squads, quicker bidding',
     rules: {
       purse: 6000,
       maxSquad: 9,
@@ -32,8 +32,8 @@ export const GAME_MODES: { id: string; name: string; blurb: string; rules: Rules
   },
   {
     id: 'rapid5',
-    name: 'Rapid 5s',
-    blurb: '5-a-side, the fastest game',
+    name: '5-a-side',
+    blurb: 'The fastest game',
     rules: {
       purse: 5000,
       maxSquad: 7,
@@ -159,4 +159,23 @@ export function startProblem(room: Room): string | null {
   if (room.teams.some((t) => !t.franchise)) return 'Every player must pick a franchise';
   if (!room.players.length) return 'Choose a player sheet first';
   return null;
+}
+
+/** True when two rule sets are the same, whatever order their fields are in. */
+export function sameRules(a: Rules, b: Rules): boolean {
+  return (
+    a.purse === b.purse &&
+    a.maxSquad === b.maxSquad &&
+    a.xiSize === b.xiSize &&
+    a.maxOverseasInXI === b.maxOverseasInXI &&
+    a.timerSec === b.timerSec &&
+    a.setBreakSec === b.setBreakSec &&
+    a.poolPerTeam === b.poolPerTeam &&
+    ROLES.every((role) => a.roleMin[role] === b.roleMin[role])
+  );
+}
+
+/** The ready-made mode these rules match exactly, if any. */
+export function modeOf(rules: Rules): (typeof GAME_MODES)[number] | undefined {
+  return GAME_MODES.find((m) => sameRules(m.rules, rules));
 }

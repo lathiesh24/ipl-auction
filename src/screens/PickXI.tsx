@@ -78,22 +78,15 @@ export function PickXI({ state }: GameProps) {
       )}
 
       <footer className="pick-bar">
-        <span className="pick-count">
-          {picked.length} of {room.rules.xiSize}, {total} pts
-        </span>
-        <div className="counts" aria-label="Picked by role">
-          {ROLES.map((r) => (
-            <div className="count" key={r}>
-              <b>{chosen.filter((p) => p.role === r).length}</b>
-              <span>{r}</span>
-            </div>
-          ))}
-          <div className="count">
-            <b>{chosen.filter((p) => p.overseas).length}</b>
-            <span>✈</span>
-          </div>
+        <div className="pick-status">
+          <span className="pick-count">
+            {picked.length}/{room.rules.xiSize}
+          </span>
+          <span className="pick-roles" aria-label="Picked by role">
+            {ROLES.map((r) => `${r} ${chosen.filter((p) => p.role === r).length}`).join(' · ')} · ✈ {chosen.filter((p) => p.overseas).length} ·{' '}
+            {total} pts
+          </span>
         </div>
-        <ErrorLine message={error} />
         <button
           className="btn btn-dark btn-big"
           disabled={sending || (Boolean(me.xi) && !changed)}
@@ -105,11 +98,7 @@ export function PickXI({ state }: GameProps) {
         >
           {sending ? 'Sending…' : me.xi ? (changed ? 'Send changes' : 'XI sent ✓') : 'Send XI'}
         </button>
-        {me.xi && (
-          <span className="muted">
-            {changed ? 'You have changes that are not sent yet.' : 'You can still change it until the host reveals the results.'}
-          </span>
-        )}
+        <ErrorLine message={error} />
       </footer>
 
       <PoolDrawer room={room} />

@@ -1,10 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { parsePlayersCsv } from '../shared/csv.ts';
 import { FRANCHISES, franchiseByCode } from '../shared/franchises.ts';
-import { DEFAULT_RULES, auctionOrder, computeResults, selectPool, shuffle, startProblem, validateBid, type BidCheck } from '../shared/rules.ts';
+import { DEFAULT_RULES, auctionOrder, computeResults, modeOf, selectPool, shuffle, startProblem, validateBid, type BidCheck } from '../shared/rules.ts';
 import type { Catalogue } from '../shared/catalogue.ts';
 import { buildGameSheet } from '../shared/valuation.ts';
-import type { Room, Rules, SheetMode, Team } from '../shared/types.ts';
+import type { Room, RoomPreview, Rules, SheetMode, Team } from '../shared/types.ts';
 import { BID_FEED_SIZE, RESULT_PAUSE_MS, ROLES } from '../shared/types.ts';
 
 /** Server-side room: the public room plus the secret player tokens (token -> teamId). */
@@ -13,9 +13,17 @@ export interface StoredRoom {
   tokens: Record<string, string>;
 }
 
+export interface Feedback {
+  at: string;
+  text: string;
+  /** Screen the player was on, e.g. "auction". */
+  screen: string;
+}
+
 export interface RoomStore {
   save(stored: StoredRoom): Promise<void>;
   loadAll(): Promise<StoredRoom[]>;
+  addFeedback(feedback: Feedback): Promise<void>;
 }
 
 export class GameError extends Error {}
@@ -122,6 +130,20 @@ export class RoomManager {
     this.rooms.set(code, stored);
     this.onChange(stored);
     return { code, token, teamId: host.id };
+  }
+
+  /** What an invite link shows before joining. */
+  preview(code: unknown): RoomPreview {
+    const stored = this.get(String(code));
+    if (!stored) throw new GameError('Room not found');
+    const { room } = stored;
+    return {
+      hostName: room.teams.find((t) => t.id === room.hostTeamId)?.ownerName ?? 'A friend',
+      mode: modeOf(room.rules)?.name ?? 'Custom rules',
+      seats: room.franchises.length,
+      taken: room.teams.length,
+      phase: room.phase,
+    };
   }
 
   join(code: unknown, name: unknown): { code: string; token: string; teamId: string } {

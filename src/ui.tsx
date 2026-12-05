@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { franchiseByCode } from '../shared/franchises.ts';
 import type { Player, Role, Room, Team } from '../shared/types.ts';
+import { FEEDBACK_MAX_LENGTH } from '../shared/types.ts';
 
 export const ROLE_LABEL: Record<Role, string> = {
   WK: 'Keeper',
@@ -19,14 +20,23 @@ export function teamColor(team: Team | undefined): string {
   return franchiseColor(team?.franchise);
 }
 
-/** Black or white, whichever reads better on the given colour. */
-export function textOn(hex: string): string {
+const INK = '#16130e';
+
+function luminance(hex: string): number {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? '#16130e' : '#ffffff';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Ink or white, whichever has the higher contrast on the given colour. */
+export function textOn(hex: string): string {
+  const l = luminance(hex);
+  const onWhite = 1.05 / (l + 0.05);
+  const onInk = (l + 0.05) / (luminance(INK) + 0.05);
+  return onInk >= onWhite ? INK : '#ffffff';
 }
 
 /** CSS variables for a team colour: --c (fill) and --fc (text on it). */
@@ -142,6 +152,98 @@ export function useFlashError(ms = 4000): [string | null, (m: string | null) => 
     return () => clearTimeout(t);
   }, [error, ms]);
   return [error, setError];
+}
+
+/** Invite friends through the phone's share sheet (WhatsApp and the rest); falls back to a WhatsApp link. */
+export function ShareButton({ text, url }: { text: string; url: string }) {
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ text, url });
+      } catch {
+        // The player closed the share sheet.
+      }
+    } else {
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
+    }
+  };
+  return (
+    <button className="btn btn-dark" onClick={share}>
+      Share invite
+    </button>
+  );
+}
+
+/** A link that opens a short feedback form and sends it to the server. */
+export function FeedbackButton({ screen, send }: { screen: string; send: (text: string) => Promise<{ ok: boolean; error?: string }> }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setState('idle');
+    setError(null);
+  }, []);
+  useKey('Escape', close, open);
+
+  const submit = async () => {
+    setState('sending');
+    setError(null);
+    const res = await send(text);
+    if (!res.ok) {
+      setState('idle');
+      return setError(res.error ?? 'Could not send. Try again.');
+    }
+    setText('');
+    setState('sent');
+  };
+
+  return (
+    <>
+      <button className="link-btn" onClick={() => setOpen(true)}>
+        Send feedback
+      </button>
+      {open && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label="Send feedback" onClick={(e) => e.target === e.currentTarget && close()}>
+          <form
+            className="box feedback"
+            data-screen={screen}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (state === 'idle') submit();
+            }}
+          >
+            <div className="how-head">
+              <h2>{state === 'sent' ? 'Thanks!' : 'Send feedback'}</h2>
+              <button type="button" className="icon-btn" onClick={close} aria-label="Close feedback">
+                ✕
+              </button>
+            </div>
+            {state === 'sent' ? (
+              <>
+                <p style={{ margin: 0 }}>Your feedback was sent.</p>
+                <button type="button" className="btn btn-dark" onClick={close}>
+                  Done
+                </button>
+              </>
+            ) : (
+              <>
+                <label className="field">
+                  <span>What should be better, or what broke?</span>
+                  <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={FEEDBACK_MAX_LENGTH} rows={5} autoFocus />
+                </label>
+                <ErrorLine message={error} />
+                <button type="submit" className="btn btn-dark" disabled={state === 'sending' || !text.trim()}>
+                  {state === 'sending' ? 'Sending…' : 'Send'}
+                </button>
+              </>
+            )}
+          </form>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ErrorLine({ message }: { message: string | null }) {

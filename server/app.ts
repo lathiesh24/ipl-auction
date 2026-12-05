@@ -135,7 +135,6 @@ export async function createApp({ store, staticDir }: AppOptions): Promise<App> 
     socket.on('host:pause', handle(() => { const c = ctx(); manager.pause(c.code, c.teamId); }));
     socket.on('host:resume', handle(() => { const c = ctx(); manager.resumeAuction(c.code, c.teamId); }));
     socket.on('host:skip', handle(() => { const c = ctx(); manager.skip(c.code, c.teamId); }));
-    socket.on('host:undo', handle(() => { const c = ctx(); manager.undo(c.code, c.teamId); }));
     socket.on('xi:submit', handle((p: { playerIds: string[] }) => {
       const { code, teamId } = ctx();
       manager.submitXI(code, teamId, p?.playerIds);

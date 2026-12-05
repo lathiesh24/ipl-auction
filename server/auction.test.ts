@@ -130,7 +130,7 @@ describe('live auction over sockets', () => {
     expect([a.amount, b.amount].sort()).toEqual([100, 120]);
   });
 
-  test('host pause stops the clock and undo restores the purse and re-auctions the player', async () => {
+  test('host pause stops the clock and the player sells after resume', async () => {
     const { host, guest } = await setupRoom();
     await host.emit('host:start');
     await guest.waitFor((s) => s.room.phase === 'auction');
@@ -143,10 +143,6 @@ describe('live auction over sockets', () => {
     await host.emit('host:resume');
     const sold = await host.waitFor((s) => s.room.history.length === 1);
     expect(sold.room.teams.find((t) => t.id === guest.latest().you)!.purseLeft).toBe(9900);
-    await host.emit('host:undo');
-    const undone = await host.waitFor((s) => s.room.history.length === 0);
-    expect(undone.room.teams.find((t) => t.id === guest.latest().you)!.purseLeft).toBe(10000);
-    await host.waitFor((s) => s.room.current?.playerId === 'p1');
   });
 
   test('server restart: room is restored from the store and the player rejoins with their token', async () => {

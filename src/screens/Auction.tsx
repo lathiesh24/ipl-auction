@@ -115,9 +115,6 @@ export function Auction({ state, clockOffset }: GameProps) {
             <button className="btn btn-quiet" onClick={() => act('host:skip')}>
               Skip player
             </button>
-            <button className="btn btn-quiet" disabled={!room.history.length} onClick={() => act('host:undo')}>
-              Undo last sale
-            </button>
           </div>
         )}
       </section>

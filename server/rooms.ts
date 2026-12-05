@@ -234,22 +234,6 @@ export class RoomManager {
     this.onChange(stored);
   }
 
-  undo(code: string, teamId: string): void {
-    const { stored, room } = this.running(code, teamId);
-    const sale = room.history.pop();
-    if (!sale) throw new GameError('Nothing to undo');
-    const team = this.team(room, sale.teamId);
-    const player = room.players.find((p) => p.id === sale.playerId)!;
-    team.purseLeft += sale.price;
-    team.squad = team.squad.filter((id) => id !== sale.playerId);
-    player.status = 'pending';
-    player.soldTo = null;
-    player.soldFor = null;
-    room.queue.unshift(player.id);
-    room.lastResult = null;
-    this.onChange(stored);
-  }
-
   submitXI(code: string, teamId: string, ids: unknown): void {
     const stored = this.mustGet(code);
     const { room } = stored;
